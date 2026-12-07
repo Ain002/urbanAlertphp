@@ -10,7 +10,6 @@
 -- =====================================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA journal_mode = WAL;
 
 -- ---------------------------------------------------------------------
 -- 1. Communes et quartiers
@@ -333,16 +332,14 @@ CREATE TRIGGER IF NOT EXISTS trg_probleme_statut_initial
 AFTER INSERT ON probleme
 BEGIN
     INSERT INTO historique_statut_probleme (probleme_id, statut_code, date_changement)
-    VALUES (NEW.id, NEW.statut_code, NEW.date_creation);
-END;
+    VALUES (NEW.id, NEW.statut_code, NEW.date_creation); END;
 
 -- 13.2 Statut "bloque" : motif obligatoire
 CREATE TRIGGER IF NOT EXISTS trg_hist_probleme_motif_bloque
 BEFORE INSERT ON historique_statut_probleme
 WHEN NEW.statut_code = 'bloque' AND (NEW.motif IS NULL OR length(trim(NEW.motif)) = 0)
 BEGIN
-    SELECT RAISE(ABORT, 'Un motif est obligatoire pour le statut bloque');
-END;
+    SELECT RAISE(ABORT, 'Un motif est obligatoire pour le statut bloque'); END;
 
 -- 13.3 Historique -> statut courant du problème
 CREATE TRIGGER IF NOT EXISTS trg_hist_probleme_sync
@@ -351,8 +348,7 @@ BEGIN
     UPDATE probleme
        SET statut_code = NEW.statut_code,
            date_maj    = NEW.date_changement
-     WHERE id = NEW.probleme_id;
-END;
+     WHERE id = NEW.probleme_id; END;
 
 -- 13.4 Historique -> notification aux auteurs des signalements non masqués
 CREATE TRIGGER IF NOT EXISTS trg_hist_probleme_notifier
@@ -364,39 +360,34 @@ BEGIN
            (SELECT libelle FROM statut_probleme WHERE code = NEW.statut_code)
       FROM signalement s
      WHERE s.probleme_id = NEW.probleme_id
-       AND s.visibilite <> 'masque';
-END;
+       AND s.visibilite <> 'masque'; END;
 
 -- 13.5 Conséquences -> date_maj du problème
 CREATE TRIGGER IF NOT EXISTS trg_consequence_ins_maj
 AFTER INSERT ON consequence
 BEGIN
     UPDATE probleme SET date_maj = CAST(strftime('%s','now') AS INTEGER)
-     WHERE id = NEW.probleme_id;
-END;
+     WHERE id = NEW.probleme_id; END;
 
 CREATE TRIGGER IF NOT EXISTS trg_consequence_upd_maj
 AFTER UPDATE ON consequence
 BEGIN
     UPDATE probleme SET date_maj = CAST(strftime('%s','now') AS INTEGER)
-     WHERE id = NEW.probleme_id;
-END;
+     WHERE id = NEW.probleme_id; END;
 
 -- 13.6 Devis : première ligne d'historique
 CREATE TRIGGER IF NOT EXISTS trg_devis_statut_initial
 AFTER INSERT ON devis
 BEGIN
     INSERT INTO historique_devis (devis_id, statut, date_changement, auteur_id)
-    VALUES (NEW.id, NEW.statut, NEW.date_creation, NEW.redige_par);
-END;
+    VALUES (NEW.id, NEW.statut, NEW.date_creation, NEW.redige_par); END;
 
 -- 13.7 Devis refusé : motif obligatoire
 CREATE TRIGGER IF NOT EXISTS trg_hist_devis_motif_refus
 BEFORE INSERT ON historique_devis
 WHEN NEW.statut = 'refuse' AND (NEW.motif IS NULL OR length(trim(NEW.motif)) = 0)
 BEGIN
-    SELECT RAISE(ABORT, 'Un motif est obligatoire pour refuser un devis');
-END;
+    SELECT RAISE(ABORT, 'Un motif est obligatoire pour refuser un devis'); END;
 
 -- 13.8 Historique devis -> statut courant du devis
 CREATE TRIGGER IF NOT EXISTS trg_hist_devis_sync
@@ -405,8 +396,7 @@ BEGIN
     UPDATE devis
        SET statut   = NEW.statut,
            date_maj = NEW.date_changement
-     WHERE id = NEW.devis_id;
-END;
+     WHERE id = NEW.devis_id; END;
 
 -- 13.9 Devis : si le prestataire a un compte, le devis doit être rédigé
 --      par ce compte (sinon laissé au consultant responsable).
@@ -419,8 +409,7 @@ WHEN EXISTS (
        AND p.compte_id <> NEW.redige_par
 )
 BEGIN
-    SELECT RAISE(ABORT, 'Le devis doit être rédigé par le compte du prestataire');
-END;
+    SELECT RAISE(ABORT, 'Le devis doit être rédigé par le compte du prestataire'); END;
 
 -- ---------------------------------------------------------------------
 -- 14. Vues publiques (jamais de contact, mot de passe, notes internes)
