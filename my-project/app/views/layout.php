@@ -1,22 +1,23 @@
 <?php
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-$title = $title ?? 'FlightPHP Skeleton';
+$title = $pageTitle ?? 'UrbanAlert';
 $content = $content ?? '';
+$base_url = $base_url ?? '/';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $escape($title) ?></title>
     <style nonce="<?= $escape($csp_nonce ?? '') ?>">
         :root {
-            --bg: #0f1419;
-            --panel: #1a2332;
-            --text: #e7ecf3;
-            --muted: #8b9bb4;
-            --accent: #3d8bfd;
-            --border: #2a3548;
+            --bg: #f4f7f2;
+            --panel: #ffffff;
+            --text: #263238;
+            --muted: #65736b;
+            --accent: #538b35;
+            --border: #dce5d8;
         }
         * { box-sizing: border-box; }
         body {
@@ -58,15 +59,39 @@ $content = $content ?? '';
             border-radius: 4px;
             font-size: 0.9em;
         }
+        html.theme-dark { --bg: #0f1419; --panel: #1a2332; --text: #e7ecf3; --muted: #8b9bb4; --accent: #78b94b; --border: #2a3548; }
+        button, input, select, textarea { font: inherit; }
+        button { cursor: pointer; }
+        .detail-toolbar { position: sticky; top: 0; z-index: 2; padding: .75rem 0; background: var(--bg); }
+        .problem-map { width: 100%; min-height: 20rem; border: 0; border-radius: 8px; }
+        .problem-photo { display: block; max-width: 100%; max-height: 32rem; margin: 0 auto 1rem; border-radius: 8px; }
     </style>
 </head>
 <body>
+    <script nonce="<?= $escape($csp_nonce ?? '') ?>">
+    (function () {
+        try {
+            const mode = localStorage.getItem('urbanAlert.theme');
+            const dark = mode === 'dark' || (mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('theme-dark', dark);
+        } catch (error) {}
+    }());
+    </script>
     <header>
-        <div class="brand">FlightPHP</div>
+        <div class="brand">UrbanAlert</div>
         <nav>
-            <a href="<?= $escape($base_url ?? '/') ?>">Home</a>
-            <a href="<?= $escape(($base_url ?? '/') . 'posts') ?>">Posts</a>
-            <a href="<?= $escape(($base_url ?? '/') . 'api/posts') ?>">API</a>
+            <a href="<?= $escape($base_url) ?>">Problèmes</a>
+            <a href="<?= $escape($base_url . 'signalement/nouveau') ?>">Signaler</a>
+            <a href="<?= $escape($base_url . 'parametres') ?>">Paramètres</a>
+            <?php if (is_array($auth_user ?? null)): ?>
+                <span><?= $escape($auth_user['utilisateur'] ?? '') ?></span>
+                <form method="post" action="<?= $escape($base_url . 'deconnexion') ?>">
+                    <input type="hidden" name="csrf_token" value="<?= $escape($logout_csrf ?? '') ?>">
+                    <button type="submit">Déconnexion</button>
+                </form>
+            <?php else: ?>
+                <a href="<?= $escape($base_url . 'connexion') ?>">Connexion</a>
+            <?php endif; ?>
         </nav>
     </header>
     <main><?= $content ?></main>

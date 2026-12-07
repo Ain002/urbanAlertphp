@@ -1,3 +1,9 @@
+<?php
+/** @var string $csrfToken */
+/** @var string|null $error */
+/** @var string $redirect */
+/** @var string|null $base_url */
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -13,7 +19,8 @@
             <p role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
         <?php endif; ?>
 
-        <form method="post" action="/connexion">
+        <form method="post" action="<?= htmlspecialchars(($base_url ?? '/') . 'connexion', ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect ?? '/', ENT_QUOTES, 'UTF-8') ?>">
             <label for="utilisateur">Nom d’utilisateur</label>
             <input
                 id="utilisateur"

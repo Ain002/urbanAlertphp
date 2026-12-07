@@ -76,6 +76,9 @@ $app->map('render', function (string $template, array $data = []) use ($app, $vi
     $data['base_url'] = $config->baseUrl();
     $data['app_env'] = $config->env();
     $data['csp_nonce'] = $nonce;
+    $data['escapeHtml'] = static function ($value): string {
+        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    };
 
     $app->response()->write($view->fetch($template, $data));
 });

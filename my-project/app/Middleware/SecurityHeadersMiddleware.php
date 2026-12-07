@@ -12,11 +12,11 @@ use Tracy\Debugger;
  */
 class SecurityHeadersMiddleware
 {
-    /** @var Engine<object> */
+    /** @var Engine */
     private $app;
 
     /**
-     * @param Engine<object> $app
+     * @param Engine $app
      */
     public function __construct(Engine $app)
     {
@@ -52,6 +52,6 @@ class SecurityHeadersMiddleware
             'Strict-Transport-Security',
             'max-age=31536000; includeSubDomains; preload'
         );
-        $response->header('Permissions-Policy', 'geolocation=()');
+        $response->header('Permissions-Policy', 'geolocation=(self)');
     }
 }

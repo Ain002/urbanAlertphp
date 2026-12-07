@@ -122,6 +122,7 @@ ob_start();
             <button class="comment-toggle" type="button" aria-expanded="false" data-comment-toggle>
                 Commentaires (<?= count($probleme['commentaires']) ?>)
             </button>
+            <a href="<?= $escapeHtml($base_url . 'problemes/' . rawurlencode($probleme['form_id']) . '/commentaires') ?>">Ouvrir la page des commentaires</a>
             <section class="comment-list" hidden>
                 <form class="comment-form" method="post" action="<?= $escapeHtml($base_url) ?>problemes/commentaires">
                     <input type="hidden" name="probleme_id" value="<?= $escapeHtml($probleme['form_id']) ?>">

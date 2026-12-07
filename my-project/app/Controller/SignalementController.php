@@ -10,6 +10,7 @@ use App\Model\Signalement;
 use App\Model\TypeProbleme;
 use flight\database\SimplePdo;
 use flight\Engine;
+use flight\net\UploadedFile;
 use flight\Session;
 
 class SignalementController
@@ -47,13 +48,23 @@ class SignalementController
 
         $values = $this->readFormValues();
         $error = $this->validateFormValues($values);
+        $files = $this->app->request()->getUploadedFiles();
+        $photo = $files['photo'] ?? null;
+        if ($photo instanceof UploadedFile && $photo->getError() === UPLOAD_ERR_NO_FILE) {
+            $photo = null;
+        }
+        if ($error === null && $photo !== null && (!$photo instanceof UploadedFile || $this->validatePhoto($photo) !== null)) {
+            $error = $photo instanceof UploadedFile
+                ? $this->validatePhoto($photo)
+                : 'Photo invalide.';
+        }
         if ($error !== null) {
             $this->renderForm($values, $error);
             return;
         }
 
         $user = $this->session->get('auth_user');
-        $this->saveSignalement($values, (string) $user['id']);
+        $this->saveSignalement($values, (string) $user['id'], $photo instanceof UploadedFile ? $photo : null);
 
         $this->session->set('signalement_success', 'Signalement enregistré.');
         $this->app->redirect('/signalement/nouveau');
@@ -68,6 +79,7 @@ class SignalementController
         return $sessionToken !== '' && hash_equals($sessionToken, $requestToken);
     }
 
+    /** @return array<string, string> */
     private function readFormValues(): array
     {
         $request = $this->app->request()->data;
@@ -81,6 +93,7 @@ class SignalementController
         ];
     }
 
+    /** @param array<string, string> $values */
     private function validateFormValues(array $values): ?string
     {
         if ($values['commune_id'] === '' || $values['type_probleme_code'] === '') {
@@ -101,6 +114,7 @@ class SignalementController
         return null;
     }
 
+    /** @param array<string, string> $values */
     private function hasValidCoordinates(array $values): bool
     {
         $latitude = filter_var($values['latitude'], FILTER_VALIDATE_FLOAT);
@@ -110,13 +124,15 @@ class SignalementController
             && $longitude !== false && $longitude >= -180 && $longitude <= 180;
     }
 
-    private function saveSignalement(array $values, string $authorId): void
+    /** @param array<string, string> $values */
+    private function saveSignalement(array $values, string $authorId, ?UploadedFile $photo): void
     {
         $problemId = bin2hex(random_bytes(16));
         $reportId = bin2hex(random_bytes(16));
         $latitude = (float) $values['latitude'];
         $longitude = (float) $values['longitude'];
 
+        $storedPhoto = null;
         $this->db->beginTransaction();
         try {
             (new Probleme($this->db))->copyFrom([
@@ -137,18 +153,65 @@ class SignalementController
                 'longitude' => $longitude,
             ])->insert();
 
+            if ($photo !== null) {
+                $storedPhoto = $this->storePhoto($photo);
+                $this->db->runQuery(
+                    'INSERT INTO piece_jointe (signalement_id, chemin, nom_original, mime_type, taille_octets, ajoute_par)
+                     VALUES (?, ?, ?, ?, ?, ?)',
+                    [
+                        $reportId,
+                        $storedPhoto['path'],
+                        basename($photo->getClientFilename()),
+                        $storedPhoto['mime'],
+                        $storedPhoto['size'],
+                        $authorId,
+                    ]
+                );
+            }
+
             $this->db->commit();
         } catch (\Throwable $exception) {
             $this->db->rollBack();
+            if ($storedPhoto !== null && is_file($storedPhoto['path'])) {
+                unlink($storedPhoto['path']);
+            }
             throw $exception;
         }
+    }
+
+    private function validatePhoto(UploadedFile $photo): ?string
+    {
+        if ($photo->getError() === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        if ($photo->getError() !== UPLOAD_ERR_OK || $photo->getSize() < 1 || $photo->getSize() > 5 * 1024 * 1024) {
+            return 'La photo doit faire au maximum 5 Mo.';
+        }
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($photo->getTempName());
+        return in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)
+            ? null
+            : 'Choisissez une image JPEG, PNG ou WebP.';
+    }
+
+    /** @return array{path: string, mime: string, size: int} */
+    private function storePhoto(UploadedFile $photo): array
+    {
+        $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($photo->getTempName());
+        $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$mime];
+        $directory = 'storage/signalements';
+        if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
+            throw new \RuntimeException('Impossible de créer le dossier des photos.');
+        }
+        $path = $directory . '/' . bin2hex(random_bytes(16)) . '.' . $extension;
+        $photo->moveTo($path);
+        return ['path' => $path, 'mime' => $mime, 'size' => filesize($path) ?: 0];
     }
 
     private function requireCitizen(): bool
     {
         $user = $this->session->get('auth_user');
         if (!is_array($user)) {
-            $this->app->redirect('/connexion');
+            $this->app->redirect('/connexion?redirect=%2Fsignalement%2Fnouveau');
             return false;
         }
 
@@ -160,6 +223,7 @@ class SignalementController
         return true;
     }
 
+    /** @param array<string, string> $values */
     private function renderForm(array $values = [], ?string $error = null): void
     {
         $csrfToken = bin2hex(random_bytes(32));
@@ -175,6 +239,22 @@ class SignalementController
             'values' => $values,
             'error' => $error,
             'success' => $success,
+            'auth_user' => $this->session->get('auth_user'),
+            'logout_csrf' => $this->logoutToken(),
         ]);
+    }
+
+    private function logoutToken(): string
+    {
+        $user = $this->session->get('auth_user');
+        if (!is_array($user)) {
+            return '';
+        }
+        $token = $this->session->get('logout_csrf');
+        if (!is_string($token)) {
+            $token = bin2hex(random_bytes(32));
+            $this->session->set('logout_csrf', $token);
+        }
+        return $token;
     }
 }

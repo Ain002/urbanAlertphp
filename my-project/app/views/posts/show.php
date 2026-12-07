@@ -1,4 +1,8 @@
 <?php
+/** @var \App\Model\Post $post */
+/** @var string|null $base_url */
+?>
+<?php
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $title = (string) $post->title . ' — FlightPHP Skeleton';
 ob_start();

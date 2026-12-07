@@ -111,7 +111,13 @@ class ProblemeController
         $rows = $this->db->fetchAll(
             'WITH problemes_page AS (
                  SELECT type.libelle AS type_libelle,
-                        probleme.titre AS description,
+                        COALESCE(
+                            (SELECT signalement.description FROM signalement
+                              WHERE signalement.probleme_id = probleme.id
+                                AND signalement.visibilite = \'publie\'
+                              ORDER BY signalement.date_creation DESC LIMIT 1),
+                            probleme.titre
+                        ) AS description,
                         commune.nom AS commune,
                         probleme.latitude,
                         probleme.longitude,
@@ -132,8 +138,7 @@ class ProblemeController
              )
              SELECT problemes_page.*,
                  commentaire.auteur_id,
-                 auteur.nom AS auteur_nom,
-                 auteur.prenom AS auteur_prenom,
+                 auteur.utilisateur AS auteur_utilisateur,
                  commentaire.texte AS commentaire_texte,
                  commentaire.date_creation AS commentaire_date
                FROM problemes_page
@@ -169,8 +174,8 @@ class ProblemeController
 
             if ($row['commentaire_texte'] !== null) {
                 $auteur = $row['auteur_id'] === null
-                    ? 'utilisateur anonyme'
-                    : trim((string) $row['auteur_prenom'] . ' ' . (string) $row['auteur_nom']);
+                    ? 'Utilisateur anonyme'
+                    : (string) $row['auteur_utilisateur'];
 
                 $problemeIndex = $problemeIndexes[$problemId];
                 $problemes[$problemeIndex]['commentaires'][] = [
@@ -196,6 +201,8 @@ class ProblemeController
             'next_page_url' => $currentPage < $totalPages
                 ? $this->problemListUrl($currentPage + 1, $filters)
                 : null,
+            'auth_user' => $this->session->get('auth_user'),
+            'logout_csrf' => $this->logoutToken(),
         ]);
     }
 
@@ -206,7 +213,15 @@ class ProblemeController
     {
         $rows = $this->db->fetchAll(
             'SELECT type.libelle AS type_libelle,
-                    probleme.titre AS description,
+                    COALESCE(
+                        (SELECT signalement.description FROM signalement
+                          WHERE signalement.probleme_id = probleme.id
+                            AND signalement.visibilite = \'publie\'
+                          ORDER BY signalement.date_creation DESC LIMIT 1),
+                        probleme.titre
+                    ) AS description,
+                    auteur.nom AS nom_personne,
+                    auteur.telephone AS contact,
                     commune.nom AS commune,
                     probleme.latitude,
                     probleme.longitude,
@@ -219,6 +234,14 @@ class ProblemeController
                  ON commune.id = probleme.commune_id
                JOIN statut_probleme AS statut
                  ON statut.code = probleme.statut_code
+               LEFT JOIN signalement AS detail_signalement
+                 ON detail_signalement.id = (
+                    SELECT signalement.id FROM signalement
+                     WHERE signalement.probleme_id = probleme.id
+                       AND signalement.visibilite = \'publie\'
+                     ORDER BY signalement.date_creation DESC LIMIT 1
+                 )
+               LEFT JOIN compte AS auteur ON auteur.id = detail_signalement.auteur_id
               WHERE probleme.id = ?',
             [$id]
         );
@@ -254,9 +277,154 @@ class ProblemeController
                 'longitude' => $longitude,
                 'statut_libelle' => (string) $row['statut_libelle'],
                 'date_creation' => (int) $row['date_creation'],
+                'nom_personne' => $row['nom_personne'] === null ? null : (string) $row['nom_personne'],
+                'contact' => $row['contact'] === null ? null : (string) $row['contact'],
             ],
             'map_url' => $mapUrl,
+            'problem_id' => (string) $id,
+            'photo_url' => $this->publicPhotoUrl((string) $id),
+            'csrf_token' => $this->csrfToken(),
+            'status_options' => $this->db->fetchAll(
+                'SELECT code, libelle FROM statut_probleme ORDER BY ordre'
+            ),
+            'can_change_status' => $this->canManageProblem((string) $id),
+            'auth_user' => $this->session->get('auth_user'),
+            'logout_csrf' => $this->logoutToken(),
         ]);
+    }
+
+    /** @param string|int $id */
+    public function photo($id): void
+    {
+        $attachment = $this->db->fetchRow(
+            "SELECT piece_jointe.chemin, piece_jointe.mime_type
+               FROM piece_jointe
+               JOIN signalement ON signalement.id = piece_jointe.signalement_id
+              WHERE signalement.probleme_id = ? AND signalement.visibilite = 'publie'
+                AND piece_jointe.mime_type IN ('image/jpeg', 'image/png', 'image/webp')
+              ORDER BY piece_jointe.date_ajout DESC
+              LIMIT 1",
+            [$id]
+        );
+        if ($attachment === null) {
+            $this->app->halt(404, 'Photo introuvable.');
+            return;
+        }
+        $path = (string) $attachment['chemin'];
+        if (strpos($path, 'storage/signalements/') !== 0 || !is_file($path)) {
+            $this->app->halt(404, 'Photo introuvable.');
+            return;
+        }
+        $response = $this->app->response();
+        $response->header('Content-Type', (string) $attachment['mime_type']);
+        $response->header('Cache-Control', 'public, max-age=300');
+        $response->header('X-Content-Type-Options', 'nosniff');
+        $response->write((string) file_get_contents($path));
+    }
+
+    private function publicPhotoUrl(string $problemId): ?string
+    {
+        $attachment = $this->db->fetchRow(
+            "SELECT piece_jointe.id
+               FROM piece_jointe
+               JOIN signalement ON signalement.id = piece_jointe.signalement_id
+              WHERE signalement.probleme_id = ? AND signalement.visibilite = 'publie'
+                AND piece_jointe.mime_type IN ('image/jpeg', 'image/png', 'image/webp')
+              ORDER BY piece_jointe.date_ajout DESC
+              LIMIT 1",
+            [$problemId]
+        );
+        return $attachment === null
+            ? null
+            : $this->config->baseUrl() . 'problemes/' . rawurlencode($problemId) . '/photo';
+    }
+
+    /** @param string|int $id */
+    public function comments($id): void
+    {
+        $problem = $this->db->fetchRow(
+            'SELECT p.id, p.commune_id, t.libelle AS type_libelle, c.nom AS commune
+               FROM probleme p
+               JOIN type_probleme t ON t.code = p.type_probleme_code
+               JOIN commune c ON c.id = p.commune_id
+              WHERE p.id = ?',
+            [$id]
+        );
+        if ($problem === null) {
+            $this->app->halt(404, 'Problème introuvable.');
+            return;
+        }
+
+        $user = $this->session->get('auth_user');
+        $canSeeInternal = is_array($user)
+            && in_array($user['role'] ?? null, ['consultant', 'gestionnaire', 'administrateur'], true)
+            && $this->userCanAccessCommune($user, (string) $problem['commune_id']);
+        $visibility = $canSeeInternal ? "('public', 'interne')" : "('public')";
+        $comments = $this->db->fetchAll(
+            'SELECT commentaire.texte, commentaire.visibilite, commentaire.date_creation,
+                    compte.utilisateur AS auteur
+               FROM commentaire
+               LEFT JOIN compte ON compte.id = commentaire.auteur_id
+              WHERE commentaire.probleme_id = ?
+                AND commentaire.visibilite IN ' . $visibility . '
+              ORDER BY commentaire.date_creation DESC, commentaire.id DESC',
+            [$id]
+        );
+
+        $this->app->render('problemes/comments', [
+            'probleme' => $problem,
+            'commentaires' => $comments,
+            'csrf_token' => $this->csrfToken(),
+            'auth_user' => $user,
+            'logout_csrf' => $this->logoutToken(),
+        ]);
+    }
+
+    /** @param string|int $id */
+    public function changeStatus($id): void
+    {
+        $user = $this->session->get('auth_user');
+        if (!is_array($user) || !isset($user['id'], $user['commune_id'])) {
+            $this->app->halt(403, 'Accès réservé aux gestionnaires de commune.');
+            return;
+        }
+        if (!$this->hasValidCsrfToken()) {
+            $this->app->halt(403, 'Jeton CSRF invalide.');
+            return;
+        }
+
+        $problem = $this->db->fetchRow('SELECT commune_id FROM probleme WHERE id = ?', [$id]);
+        if ($problem === null) {
+            $this->app->halt(404, 'Problème introuvable.');
+            return;
+        }
+        if ((string) ($user['commune_id'] ?? '') !== (string) $problem['commune_id']) {
+            $this->app->halt(403, 'Ce problème appartient à une autre commune.');
+            return;
+        }
+
+        $data = $this->app->request()->data;
+        $status = trim((string) ($data->statut_code ?? ''));
+        $reason = trim((string) ($data->motif ?? ''));
+        if ($this->db->fetchRow('SELECT code FROM statut_probleme WHERE code = ?', [$status]) === null) {
+            $this->app->halt(400, 'Statut invalide.');
+            return;
+        }
+        if ($status === 'bloque' && $reason === '') {
+            $this->app->halt(400, 'Un motif est obligatoire pour le statut bloqué.');
+            return;
+        }
+        if (mb_strlen($reason) > 1000) {
+            $this->app->halt(400, 'Le motif ne peut dépasser 1 000 caractères.');
+            return;
+        }
+
+        $this->db->runQuery(
+            'INSERT INTO historique_statut_probleme (probleme_id, statut_code, auteur_id, motif)
+             VALUES (?, ?, ?, ?)',
+            [(string) $id, $status, (string) $user['id'], $reason !== '' ? $reason : null]
+        );
+        $this->app->redirect('/problemes/' . rawurlencode((string) $id));
     }
 
     public function addComment(): void
@@ -313,11 +481,31 @@ class ProblemeController
             return;
         }
 
-        $statement = $this->db->prepare(
-            "INSERT INTO commentaire (probleme_id, auteur_id, texte, visibilite)
-             VALUES (?, NULL, ?, 'public')"
+        $user = $this->session->get('auth_user');
+        $problem = $this->db->fetchRow('SELECT commune_id FROM probleme WHERE id = ?', [$problemId]);
+        $sameCommuneAgent = is_array($user)
+            && isset($user['id'], $user['commune_id'])
+            && $problem !== null
+            && (string) $user['commune_id'] === (string) $problem['commune_id'];
+        $authorId = $sameCommuneAgent ? (string) $user['id'] : null;
+        $visibility = 'public';
+        $this->db->runQuery(
+            'INSERT INTO commentaire (probleme_id, auteur_id, texte, visibilite) VALUES (?, ?, ?, ?)',
+            [$problemId, $authorId, $text, $visibility]
         );
-        $statement->execute([$problemId, $text]);
+
+        $returnTo = $data['return_to'] ?? null;
+        if (
+            is_string($returnTo)
+            && preg_match('/\A\/problemes\/' . preg_quote($problemId, '/') . '\/commentaires\z/', $returnTo) === 1
+        ) {
+            $response = $this->app->response();
+            $response->clearBody();
+            $response->status(303);
+            $response->header('Location', $this->config->baseUrl() . ltrim($returnTo, '/'));
+            $response->send();
+            return;
+        }
 
         $response = $this->app->response();
         $response->clearBody();
@@ -327,6 +515,61 @@ class ProblemeController
             $this->problemListUrl($this->pageNumber($data['page'] ?? null), $filters)
         );
         $response->send();
+    }
+
+    private function csrfToken(): string
+    {
+        $token = $this->session->get('probleme_comment_csrf');
+        if (!is_string($token)) {
+            $token = bin2hex(random_bytes(32));
+            $this->session->set('probleme_comment_csrf', $token);
+        }
+        return $token;
+    }
+
+    private function logoutToken(): string
+    {
+        $user = $this->session->get('auth_user');
+        if (!is_array($user)) {
+            return '';
+        }
+        $token = $this->session->get('logout_csrf');
+        if (!is_string($token)) {
+            $token = bin2hex(random_bytes(32));
+            $this->session->set('logout_csrf', $token);
+        }
+        return $token;
+    }
+
+    private function hasValidCsrfToken(): bool
+    {
+        $data = $this->app->request()->data;
+        $provided = (string) ($data->csrf_token ?? '');
+        $expected = (string) $this->session->get('probleme_comment_csrf', '');
+        return $expected !== '' && hash_equals($expected, $provided);
+    }
+
+    private function canManageProblem(string $problemId): bool
+    {
+        $user = $this->session->get('auth_user');
+        if (!is_array($user) || !isset($user['id'], $user['commune_id'])) {
+            return false;
+        }
+        $problem = $this->db->fetchRow('SELECT commune_id FROM probleme WHERE id = ?', [$problemId]);
+        return $problem !== null && (string) ($user['commune_id'] ?? '') === (string) $problem['commune_id'];
+    }
+
+    /** @param array<string, mixed> $user */
+    private function userCanAccessCommune(array $user, string $communeId): bool
+    {
+        if (in_array($user['role'] ?? null, ['gestionnaire', 'administrateur'], true)) {
+            return (string) ($user['commune_id'] ?? '') === $communeId;
+        }
+        return ($user['role'] ?? null) === 'consultant'
+            && $this->db->fetchRow(
+                'SELECT compte_id FROM consultant_commune WHERE compte_id = ? AND commune_id = ?',
+                [(string) ($user['id'] ?? ''), $communeId]
+            ) !== null;
     }
 
     /**

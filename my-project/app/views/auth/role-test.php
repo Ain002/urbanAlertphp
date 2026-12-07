@@ -1,4 +1,9 @@
 <?php
+/** @var string $role */
+/** @var array<string, mixed> $user */
+/** @var string|null $base_url */
+?>
+<?php
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>

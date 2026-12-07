@@ -45,9 +45,9 @@ class ProblemeControllerTest extends TestCase
                         && !isset($probleme['id'])
                         && !isset($probleme['probleme_id'])
                         && count($commentaires) === 2
-                        && $commentaires[0]['auteur'] === 'Aïcha Martin'
+                        && $commentaires[0]['auteur'] === 'martin'
                         && $commentaires[0]['texte'] === 'Commentaire récent'
-                        && $commentaires[1]['auteur'] === 'utilisateur anonyme'
+                        && $commentaires[1]['auteur'] === 'Utilisateur anonyme'
                         && $commentaires[1]['texte'] === 'Commentaire ancien'
                         && $data['current_page'] === 1
                         && $data['total_pages'] === 1
@@ -494,7 +494,7 @@ class ProblemeControllerTest extends TestCase
                 est_final INTEGER
             )'
         );
-        $db->exec('CREATE TABLE compte (id TEXT PRIMARY KEY, nom TEXT NOT NULL, prenom TEXT)');
+        $db->exec('CREATE TABLE compte (id TEXT PRIMARY KEY, nom TEXT NOT NULL, prenom TEXT, utilisateur TEXT, telephone TEXT)');
         $db->exec(
             'CREATE TABLE probleme (
                 id TEXT PRIMARY KEY,
@@ -518,10 +518,20 @@ class ProblemeControllerTest extends TestCase
                 date_creation INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER))
             )"
         );
+        $db->exec(
+            'CREATE TABLE piece_jointe (
+                id TEXT PRIMARY KEY,
+                signalement_id TEXT,
+                chemin TEXT,
+                mime_type TEXT,
+                date_ajout INTEGER
+            )'
+        );
+        $db->exec('CREATE TABLE signalement (id TEXT PRIMARY KEY, probleme_id TEXT, auteur_id TEXT, description TEXT, visibilite TEXT, date_creation INTEGER)');
         $db->exec("INSERT INTO commune VALUES ('private-commune-id', 'Antananarivo')");
         $db->exec("INSERT INTO type_probleme VALUES ('route', 'Route endommagée ou barrée')");
         $db->exec("INSERT INTO statut_probleme VALUES ('signale', 'Signalé', 1, 0)");
-        $db->exec("INSERT INTO compte VALUES ('author-1', 'Martin', 'Aïcha')");
+        $db->exec("INSERT INTO compte VALUES ('author-1', 'Martin', 'Aïcha', 'martin', NULL)");
         $db->exec(
             "INSERT INTO probleme VALUES (
                 'private-problem-id', 'private-commune-id', 'route',

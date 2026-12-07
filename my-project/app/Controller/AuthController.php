@@ -23,10 +23,10 @@ class AuthController
 
     public function loginForm(): void
     {
-        $this->renderLoginForm();
+        $this->renderLoginForm(null, $this->safeRedirect((string) ($this->app->request()->query->redirect ?? '')));
     }
 
-    private function renderLoginForm(?string $error = null): void
+    private function renderLoginForm(?string $error = null, string $redirect = '/'): void
     {
         $csrfToken = bin2hex(random_bytes(32));
         $this->session->set('csrf_token', $csrfToken);
@@ -34,6 +34,7 @@ class AuthController
         $this->app->render('auth/login', [
             'csrfToken' => $csrfToken,
             'error' => $error,
+            'redirect' => $redirect,
         ]);
     }
 
@@ -58,7 +59,7 @@ class AuthController
         );
 
         if ($account === null || !password_verify($password, (string) $account['mdp_hash'])) {
-            $this->showLoginError();
+            $this->showLoginError($this->safeRedirect((string) ($request->redirect ?? '')));
             return;
         }
 
@@ -76,11 +77,36 @@ class AuthController
             [time(), (string) $account['id']]
         );
 
-        $this->app->redirect('/espace-test/' . rawurlencode((string) $account['role']));
+        $this->session->set('logout_csrf', bin2hex(random_bytes(32)));
+        $redirect = $this->safeRedirect((string) ($request->redirect ?? ''));
+        $this->app->redirect($redirect === '/' ? '/espace-test/' . rawurlencode((string) $account['role']) : $redirect);
     }
 
-    private function showLoginError(): void
+    public function logout(): void
     {
-        $this->renderLoginForm('Nom d’utilisateur ou mot de passe invalide.');
+        $data = $this->app->request()->data;
+        $provided = (string) ($data->csrf_token ?? '');
+        $expected = (string) $this->session->get('logout_csrf', '');
+        if ($expected === '' || !hash_equals($expected, $provided)) {
+            $this->app->halt(403, 'Jeton CSRF invalide.');
+            return;
+        }
+        $this->session->delete('auth_user');
+        $this->session->delete('logout_csrf');
+        $this->session->regenerate(true);
+        $this->app->redirect('/');
+    }
+
+    private function safeRedirect(string $path): string
+    {
+        if ($path === '' || $path[0] !== '/' || strncmp($path, '//', 2) === 0 || strpos($path, '\\') !== false) {
+            return '/';
+        }
+        return $path;
+    }
+
+    private function showLoginError(string $redirect): void
+    {
+        $this->renderLoginForm('Identifiants invalides.', $redirect);
     }
 }

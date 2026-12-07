@@ -1,16 +1,16 @@
 <?php
+/** @var string $csrfToken */
+/** @var list<\App\Model\Commune> $communes */
+/** @var list<\App\Model\TypeProbleme> $typesProblemes */
+/** @var array<string, string> $values */
+/** @var string|null $error */
+/** @var string|null $success */
+/** @var string|null $base_url */
+/** @var string|null $csp_nonce */
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $values = is_array($values ?? null) ? $values : [];
+ob_start();
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nouveau signalement</title>
-</head>
-<body>
-    <main>
         <h1>Nouveau signalement</h1>
 
         <?php if (!empty($success)): ?>
@@ -21,7 +21,7 @@ $values = is_array($values ?? null) ? $values : [];
             <p role="alert"><?= $escape($error) ?></p>
         <?php endif; ?>
 
-        <form method="post" action="<?= $escape(($base_url ?? '/') . 'signalement/nouveau') ?>">
+        <form method="post" enctype="multipart/form-data" action="<?= $escape(($base_url ?? '/') . 'signalement/nouveau') ?>">
             <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
 
             <label for="commune_id">Commune</label>
@@ -45,6 +45,8 @@ $values = is_array($values ?? null) ? $values : [];
             </select>
 
             <h2>Localisation</h2>
+            <button type="button" id="locate-me">Utiliser ma position</button>
+            <p id="location-message" role="status" aria-live="polite"></p>
 
             <label for="latitude">Latitude</label>
             <input
@@ -71,8 +73,28 @@ $values = is_array($values ?? null) ? $values : [];
             <label for="description">Description (facultative)</label>
             <textarea id="description" name="description" rows="4"><?= $escape($values['description'] ?? '') ?></textarea>
 
+            <label for="photo">Photo (JPEG, PNG ou WebP, 5 Mo maximum)</label>
+            <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+
             <button type="submit">Envoyer le signalement</button>
         </form>
-    </main>
-</body>
-</html>
+    <script nonce="<?= $escape($csp_nonce ?? '') ?>">
+    document.getElementById('locate-me').addEventListener('click', function () {
+        const message = document.getElementById('location-message');
+        if (!navigator.geolocation) {
+            message.textContent = 'La géolocalisation n’est pas prise en charge.';
+            return;
+        }
+        message.textContent = 'Recherche de la position…';
+        navigator.geolocation.getCurrentPosition(function (position) {
+            document.getElementById('latitude').value = position.coords.latitude;
+            document.getElementById('longitude').value = position.coords.longitude;
+            message.textContent = 'Position ajoutée.';
+        }, function (error) {
+            message.textContent = error.message;
+        });
+    });
+    </script>
+<?php
+$content = (string) ob_get_clean();
+require dirname(__DIR__) . '/layout.php';
