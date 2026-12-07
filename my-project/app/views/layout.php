@@ -1,10 +1,18 @@
+<?php
+
+/** @var string $pageTitle */
+/** @var string $content */
+/** @var string $base_url */
+/** @var string $csp_nonce */
+/** @var callable(mixed): string $escapeHtml */
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}FlightPHP Skeleton{% endblock %}</title>
-    <style nonce="{{ csp_nonce }}">
+    <title><?= $escapeHtml($pageTitle) ?></title>
+    <style nonce="<?= $escapeHtml($csp_nonce) ?>">
         :root {
             --bg: #0f1419;
             --panel: #1a2332;
@@ -54,19 +62,19 @@
             font-size: 0.9em;
         }
     </style>
-    {% block head %}{% endblock %}
 </head>
 <body>
     <header>
         <div class="brand">FlightPHP</div>
         <nav>
-            <a href="{{ base_url }}">Home</a>
-            <a href="{{ base_url }}posts">Posts</a>
-            <a href="{{ base_url }}api/posts">API</a>
+            <a href="<?= $escapeHtml($base_url) ?>">Home</a>
+            <a href="<?= $escapeHtml($base_url) ?>posts">Posts</a>
+            <a href="<?= $escapeHtml($base_url) ?>problemes">Problèmes</a>
+            <a href="<?= $escapeHtml($base_url) ?>api/posts">API</a>
         </nav>
     </header>
     <main>
-        {% block body %}{% endblock %}
+        <?= $content ?>
     </main>
 </body>
 </html>
