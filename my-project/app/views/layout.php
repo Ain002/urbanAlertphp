@@ -50,13 +50,31 @@
             padding: 1.5rem;
             margin-bottom: 1rem;
         }
+        .problem-card { position: relative; }
+        .problem-card-link {
+            display: block;
+            color: inherit;
+            text-decoration: none;
+        }
+        .problem-card-link:hover { text-decoration: none; }
+        .problem-card-link:hover h2 { text-decoration: underline; }
+        .problem-card-link::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: 10px;
+        }
+        .problem-card-link:focus-visible::after {
+            outline: 3px solid var(--accent);
+            outline-offset: 3px;
+        }
         .problem-heading {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto;
             align-items: start;
             gap: 0.75rem;
         }
-        .problem-heading h2 { margin-top: 0; }
+        .problem-heading h1, .problem-heading h2 { margin-top: 0; }
         .problem-status-badge {
             display: inline-flex;
             align-items: center;
@@ -69,6 +87,34 @@
             font-weight: 600;
             line-height: 1.4;
             white-space: nowrap;
+        }
+        .comment-toggle, .comment-list { position: relative; z-index: 1; }
+        .problem-details { margin: 1.5rem 0; }
+        .problem-details div { padding: 0.75rem 0; border-top: 1px solid var(--border); }
+        .problem-details dt { color: var(--muted); font-size: 0.9rem; }
+        .problem-details dd { margin: 0.25rem 0 0; }
+        .detail-toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 0.75rem 0;
+            background: var(--bg);
+        }
+        .detail-back-button {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.5rem 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel);
+            color: var(--text);
+        }
+        .problem-map {
+            display: block;
+            width: 100%;
+            height: 420px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
         }
         h1 { margin-top: 0; font-size: 1.75rem; }
         .muted { color: var(--muted); font-size: 0.9rem; }

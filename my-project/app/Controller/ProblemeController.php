@@ -111,6 +111,66 @@ class ProblemeController
         ]);
     }
 
+    /**
+     * @param string|int $id
+     */
+    public function show($id): void
+    {
+        $rows = $this->db->fetchAll(
+            'SELECT type.libelle AS type_libelle,
+                    probleme.titre AS description,
+                    commune.nom AS commune,
+                    probleme.latitude,
+                    probleme.longitude,
+                    statut.libelle AS statut_libelle,
+                    probleme.date_creation
+               FROM probleme
+               JOIN type_probleme AS type
+                 ON type.code = probleme.type_probleme_code
+               JOIN commune
+                 ON commune.id = probleme.commune_id
+               JOIN statut_probleme AS statut
+                 ON statut.code = probleme.statut_code
+              WHERE probleme.id = ?',
+            [$id]
+        );
+
+        if ($rows === []) {
+            $this->app->halt(404, 'Problème introuvable.');
+            return;
+        }
+
+        $row = $rows[0];
+        $latitude = (float) $row['latitude'];
+        $longitude = (float) $row['longitude'];
+        $latitudeText = number_format($latitude, 6, '.', '');
+        $longitudeText = number_format($longitude, 6, '.', '');
+        $bbox = implode(',', [
+            number_format(max(-180.0, $longitude - 0.005), 6, '.', ''),
+            number_format(max(-90.0, $latitude - 0.005), 6, '.', ''),
+            number_format(min(180.0, $longitude + 0.005), 6, '.', ''),
+            number_format(min(90.0, $latitude + 0.005), 6, '.', ''),
+        ]);
+        $mapUrl = 'https://www.openstreetmap.org/export/embed.html?' . http_build_query([
+            'bbox' => $bbox,
+            'layer' => 'mapnik',
+            'marker' => $latitudeText . ',' . $longitudeText,
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        $this->app->render('problemes/show', [
+            'probleme' => [
+                'type_libelle' => (string) $row['type_libelle'],
+                'description' => $row['description'] === null ? null : (string) $row['description'],
+                'commune' => (string) $row['commune'],
+                'latitude' => $latitude,
+                'longitude' => $longitude,
+                'statut_libelle' => (string) $row['statut_libelle'],
+                'date_creation' => (int) $row['date_creation'],
+            ],
+            'map_url' => $mapUrl,
+        ]);
+    }
+
     public function addComment(): void
     {
         $data = $this->app->request()->data->getData();

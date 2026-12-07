@@ -59,6 +59,56 @@ class ProblemeControllerTest extends TestCase
         ))->index();
     }
 
+    public function testShowRendersProblemDetailsAndOpenStreetMapLocation(): void
+    {
+        $db = $this->createDatabase();
+        $rendered = null;
+        $app = $this->getMockBuilder(Engine::class)
+            ->disableOriginalConstructor()
+            ->addMethods(['render'])
+            ->getMock();
+        $app->expects($this->once())
+            ->method('render')
+            ->willReturnCallback(static function ($view, $data) use (&$rendered): void {
+                $rendered = [$view, $data];
+            });
+
+        (new ProblemeController(
+            $app,
+            $db,
+            new Session(['test_mode' => true]),
+            new Config(['app' => ['base_url' => '/']])
+        ))->show('private-problem-id');
+
+        $this->assertNotNull($rendered);
+        $this->assertSame('problemes/show', $rendered[0]);
+        $this->assertSame('Route endommagée ou barrée', $rendered[1]['probleme']['type_libelle']);
+        $this->assertSame('Nid-de-poule sur la route.', $rendered[1]['probleme']['description']);
+        $this->assertStringContainsString(
+            'https://www.openstreetmap.org/export/embed.html?',
+            $rendered[1]['map_url']
+        );
+        $this->assertStringContainsString('marker=-18.879200%2C47.507900', $rendered[1]['map_url']);
+    }
+
+    public function testShowReturnsNotFoundForUnknownProblem(): void
+    {
+        $db = $this->createDatabase();
+        $app = $this->getMockBuilder(Engine::class)
+            ->disableOriginalConstructor()
+            ->addMethods(['render', 'halt'])
+            ->getMock();
+        $app->expects($this->once())->method('halt')->with(404, 'Problème introuvable.');
+        $app->expects($this->never())->method('render');
+
+        (new ProblemeController(
+            $app,
+            $db,
+            new Session(['test_mode' => true]),
+            new Config(['app' => ['base_url' => '/']])
+        ))->show('not-a-problem');
+    }
+
     public function testAddCommentStoresPublicCommentWithNullAuthorAndRedirects(): void
     {
         $db = $this->createDatabase();
@@ -189,9 +239,48 @@ class ProblemeControllerTest extends TestCase
         $this->assertStringContainsString('data-additional-comment hidden', $html);
         $this->assertStringContainsString('name="probleme_id"', $html);
         $this->assertStringContainsString('name="csrf_token"', $html);
+        $this->assertStringContainsString('class="problem-card-link"', $html);
+        $this->assertStringContainsString('href="/problemes/private-problem-id"', $html);
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
         $this->assertStringNotContainsString('<img src=x onerror=alert(2)>', $html);
         $this->assertStringNotContainsString('private-problem-id', strip_tags($html));
+    }
+
+    public function testProblemDetailsViewDisplaysStatusBadgeAndMap(): void
+    {
+        $view = new View(dirname(__DIR__, 2) . '/app/views');
+        $view->set([
+            'base_url' => '/',
+            'csp_nonce' => 'test-nonce',
+            'escapeHtml' => static function ($value): string {
+                return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            },
+        ]);
+
+        $html = $view->fetch('problemes/show', [
+            'probleme' => [
+                'type_libelle' => 'Route endommagée',
+                'description' => 'Nid-de-poule à réparer',
+                'commune' => 'Antananarivo',
+                'latitude' => -18.8792,
+                'longitude' => 47.5079,
+                'statut_libelle' => 'En traitement',
+                'date_creation' => 1765140000,
+            ],
+            'map_url' => 'https://www.openstreetmap.org/export/embed.html?marker=-18.8792%2C47.5079',
+        ]);
+
+        $this->assertStringContainsString('class="problem-status-badge">En traitement</span>', $html);
+        $this->assertStringContainsString('class="detail-toolbar"', $html);
+        $this->assertStringContainsString('title="Carte OpenStreetMap montrant la position du problème"', $html);
+        $this->assertStringContainsString('src="https://www.openstreetmap.org/export/embed.html?', $html);
+        $this->assertStringNotContainsString('Ouvrir la carte sur OpenStreetMap', $html);
+        $this->assertStringNotContainsString('target="_blank"', $html);
+        $this->assertLessThan(
+            strpos($html, '<iframe'),
+            strpos($html, '<a class="detail-back-button"')
+        );
+        $this->assertStringContainsString('position: sticky;', $html);
     }
 
     private function createDatabase(): SimplePdo

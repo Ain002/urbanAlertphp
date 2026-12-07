@@ -30,19 +30,25 @@ ob_start();
     </div>
 <?php else: ?>
     <?php foreach ($problemes as $probleme): ?>
-        <article class="card">
-            <div class="problem-heading">
-                <h2><?= $escapeHtml($probleme['type_libelle']) ?></h2>
-                <span class="problem-status-badge"><?= $escapeHtml($probleme['statut_libelle']) ?></span>
-            </div>
-            <p><?= $escapeHtml($probleme['description'] ?? 'Aucune description disponible.') ?></p>
-            <p class="muted">
-                <?= $escapeHtml($probleme['commune']) ?>
-                · <?= $escapeHtml($probleme['latitude']) ?>, <?= $escapeHtml($probleme['longitude']) ?>
-            </p>
-            <p class="muted">
-                Signalé le <?= $escapeHtml(date('d/m/Y à H:i', $probleme['date_creation'])) ?>
-            </p>
+        <article class="card problem-card">
+            <a
+                class="problem-card-link"
+                href="<?= $escapeHtml($base_url) ?>problemes/<?= $escapeHtml(rawurlencode($probleme['form_id'])) ?>"
+                aria-label="Voir le détail du problème : <?= $escapeHtml($probleme['type_libelle']) ?>"
+            >
+                <div class="problem-heading">
+                    <h2><?= $escapeHtml($probleme['type_libelle']) ?></h2>
+                    <span class="problem-status-badge"><?= $escapeHtml($probleme['statut_libelle']) ?></span>
+                </div>
+                <p><?= $escapeHtml($probleme['description'] ?? 'Aucune description disponible.') ?></p>
+                <p class="muted">
+                    <?= $escapeHtml($probleme['commune']) ?>
+                    · <?= $escapeHtml($probleme['latitude']) ?>, <?= $escapeHtml($probleme['longitude']) ?>
+                </p>
+                <p class="muted">
+                    Signalé le <?= $escapeHtml(date('d/m/Y à H:i', $probleme['date_creation'])) ?>
+                </p>
+            </a>
             <button class="comment-toggle" type="button" aria-expanded="false" data-comment-toggle>
                 Commentaires (<?= count($probleme['commentaires']) ?>)
             </button>

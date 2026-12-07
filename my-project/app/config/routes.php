@@ -23,6 +23,7 @@ $router->group('', function (Router $router) use ($config) {
         $router->get('/posts', [PostController::class, 'index']);
         $router->get('/posts/@id:[0-9]+', [PostController::class, 'show']);
         $router->get('/problemes', [ProblemeController::class, 'index']);
+        $router->get('/problemes/@id:[a-fA-F0-9]+', [ProblemeController::class, 'show']);
         $router->post('/problemes/commentaires', [ProblemeController::class, 'addComment']);
 
         $router->group('/api', function (Router $router) {
