@@ -1,24 +1,37 @@
 # AGENTS — Models (`App\Model`)
 
-Read root [AGENTS.md](../../AGENTS.md) first. Security rules live in [SECURITY.md](../../SECURITY.md).
+Read root [AGENTS.md](../../AGENTS.md) first. Security: [SECURITY.md](../../SECURITY.md).
 
 ## Purpose
 
-Models own database queries for one table or one clear data operation.
+Database entities via **flightphp/active-record** only. One table (or clear mapping) per class. Example: `Post`.
 
-## Rules
+## Flight / ActiveRecord nuances (easy to get wrong)
 
-1. Inject `flight\database\SimplePdo` in the constructor and keep it in a private `$db` property.
-2. Give models small methods with clear names, such as `getCommunes()`, `existsById()`, or `create()`.
-3. Use `fetchAll()`, `fetchRow()`, `fetchField()`, and `runQuery()` with bound parameters.
-4. Keep request validation and multi-model transaction flow in the controller; keep table SQL in models.
-5. Pass explicit fields to write methods. Do not mass-assign untrusted request data.
-6. Keep schema changes in `migrations/`, not model constructors.
+1. **Extend `flight\ActiveRecord`**, not Eloquent, not a custom static base.
+2. **Constructor receives the DB connection** (PDO / SimplePdo-compatible):
 
-`Post` remains the starter's ActiveRecord example. New UrbanAlert models use the SimplePdo pattern above.
+   ```php
+   public function __construct($databaseConnection)
+   {
+       parent::__construct($databaseConnection, 'posts');
+   }
+   ```
+
+3. **Controllers inject `SimplePdo`**, then `new Post($this->db)`. Do not hide a global PDO inside the model.
+4. **Table name** is the second constructor argument (or options array) — keep it explicit.
+5. **Document columns** with `@property` PHPDoc for IDEs and agents (`@property int $id`, etc.).
+6. **Find / save:** `$model->find($id)`, `$model->findAll()`, `$model->save()`, `$model->insert()`, `$model->update()`, `$model->delete()`. Prefer library helpers (`eq`, `like`, `orderBy`) over string-concatenated SQL.
+7. **`isHydrated()`** — check after `find()` before trusting properties (see `PostController`).
+8. **Dirty data / mass assign:** use `copyFrom` / `dirty` carefully; never mass-assign untrusted request arrays without allowlisting fields.
+9. **Relationships** — define `$relations` per ActiveRecord docs; do not invent Laravel-style `hasMany()` method APIs unless they exist in this library.
+10. **Schema changes** belong in `migrations/*.sql`, not in model constructors.
+11. **Raw SQL** for reports/migrations: inject `SimplePdo` in the controller/command — models stay ActiveRecord-centric.
+
+Docs: https://docs.flightphp.com/awesome-plugins/active-record
 
 ## Do not
 
-- Interpolate user input into SQL.
-- Hide a global database connection in a model.
-- Add a second ORM or model directory.
+- Create a parallel `app/Models` + Eloquent story.
+- Use deprecated `PdoWrapper` as the documented connection type (use `SimplePdo`).
+- Interpolate user input into `where("id = {$id}")`.

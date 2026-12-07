@@ -181,7 +181,7 @@ Only rely on commands that actually appear in `php runway --help` for your insta
 | Framework | [flightphp/core](https://docs.flightphp.com) (`Engine`, `SimplePdo`) | Long-term Flight APIs |
 | DI | [Dice](https://docs.flightphp.com/en/v3/learn/dependency-injection-container) + Engine substitutions | Testable controllers; official DI pattern |
 | Views | Flight PHP `View` | `$app->render()` loads escaped PHP templates from `app/views/` |
-| Models | `SimplePdo` model classes | Small query methods with bound parameters; `Post` remains the ActiveRecord demo |
+| Models | [ActiveRecord](https://docs.flightphp.com/awesome-plugins/active-record) | One model story |
 | DB connection | [`SimplePdo`](https://docs.flightphp.com/en/v3/learn/simple-pdo) | Preferred over deprecated PdoWrapper |
 | Sessions | [flightphp/session](https://docs.flightphp.com/awesome-plugins/session) | Injectable; avoid raw `$_SESSION` |
 | CLI | [Runway](https://docs.flightphp.com/awesome-plugins/runway) | Migrations + scaffolding host |
@@ -203,14 +203,14 @@ Docs teach the **framework**. The skeleton fixes an **application shape** so cop
 | Routing file | Inline in index or mixed | All HTTP routes in `app/config/routes.php` |
 | Views | Built-in PHP views, Latte examples, etc. | **PHP views** under `app/views/`; `$app->render('name', $data)` |
 | Database helper | Older **PdoWrapper** examples still around | **`SimplePdo`** (PdoWrapper is deprecated as of core 3.18) |
-| Models | Raw SQL, or ActiveRecord in plugin docs | SimplePdo model classes under `App\Model\`; `Post` remains the ActiveRecord demo |
+| Models | Raw SQL, or ActiveRecord in plugin docs | ActiveRecord under `App\Model\`; connection is SimplePdo |
 | Config | Arrays, env snippets, register() | Literal `config.php` + `.env` overlay; inject `App\Utils\Config` |
 | DI | Optional / several containers | Dice wired in `services.php` with **Engine substitutions** |
 | Testing | Construct controller with `new Engine()` + mocks | Same idea; see `tests/Unit/` and the [unit testing guide](https://docs.flightphp.com/en/v3/guides/unit-testing) |
 
 **Reading docs without fighting the skeleton**
 
-1. Learn the API from docs (`request()`, `json()`, `route` patterns, middleware `before`, ActiveRecord and SimplePdo helpers).
+1. Learn the API from docs (`request()`, `json()`, `route` patterns, middleware `before`, ActiveRecord methods, SimplePdo helpers).
 2. Place new code in this tree (`Controller`, `Middleware`, `Model`, `views`, `routes.php`, `services.php`).
 3. Prefer constructor injection over new static `Flight::` calls inside app classes.
 4. If a doc example uses `Flight::db()` or `Flight::render()`, the equivalent here is usually injected `SimplePdo` / `$this->app->render()` (render is mapped to PHP views).

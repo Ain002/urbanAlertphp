@@ -18,7 +18,7 @@
 |------------------------|------|
 | Controllers | [app/Controller/AGENTS.md](app/Controller/AGENTS.md) |
 | Middleware | [app/Middleware/AGENTS.md](app/Middleware/AGENTS.md) |
-| Models | [app/Model/AGENTS.md](app/Model/AGENTS.md) |
+| Models (ActiveRecord) | [app/Model/AGENTS.md](app/Model/AGENTS.md) |
 | PHP views | [app/views/AGENTS.md](app/views/AGENTS.md) |
 | Runway CLI commands | [app/commands/AGENTS.md](app/commands/AGENTS.md) |
 | Bootstrap / routes / services / config.php | [app/config/AGENTS.md](app/config/AGENTS.md) |
@@ -60,7 +60,7 @@ public/index.php
 3. **No `Flight::` facade in app layer** — controllers, middleware, models, view logic. Inject `flight\Engine` and services. Bootstrap/services may use `Flight::app()`.
 4. **No `$_ENV` / superglobals** outside bootstrap + `App\Utils\Env` / `Config::mergeEnv`. Controllers use `Config` and `$app->request()`.
 5. **Namespaces are `App\…`** — `App\Controller`, `App\Middleware`, `App\Model`, `App\Utils`, `App\Command`.
-6. **Data path** — UrbanAlert models use **SimplePdo** for prepared table queries; `Post` remains the starter's ActiveRecord example.
+6. **Data path** — **ActiveRecord** for models; **SimplePdo** for connection, migrations, raw SQL.
 7. **Views** — PHP templates under `app/views/`. `$app->render('name', $data)` maps to `flight\template\View`.
 8. **Docs teach APIs; this repo teaches layout** — adapt one-file `Flight::` demos into this tree (see README “Flight docs ↔ this skeleton”).
 9. **Security is explicit** — see SECURITY.md; do not weaken headers, leak secrets, or trust client input.
@@ -92,7 +92,7 @@ Composer PSR-4: `"App\\": "app/"`. Directory names **must** match case on Linux.
 | Route | `app/config/routes.php` | Prefer `[Controller::class, 'method']` so Dice builds the controller |
 | Controller | `app/Controller/` | Constructor injection; see scoped AGENTS |
 | Middleware | `app/Middleware/` | `before(array $params)` / optional `after`; attach on group/route |
-| Model | `app/Model/` | Inject `SimplePdo`; add small methods with prepared queries |
+| Model | `app/Model/` | Extend `flight\ActiveRecord`; pass SimplePdo |
 | Migration | `migrations/` | SQLite: `YYYYMMDDHHMMSS_description.sql`; MySQL: `…_description.mysql.sql`; then `php runway migrate` |
 | Config key | sample + ENV_MAP + Config | Literals in `config.php`; secrets in `.env` |
 | View | `app/views/` | PHP templates; include `layout.php` for shared page structure |
@@ -169,7 +169,7 @@ Do not document phantom commands. Do not build product around `ai:init` / `ai:ge
 - Connection: `flight\database\SimplePdo` (not deprecated PdoWrapper as the public API)
 - Migrations: driver-specific files — plain `.sql` for SQLite, `.mysql.sql` for MySQL (see `migrations/AGENTS.md`)
 - Default: **SQLite** (`database.sqlite`)
-- UrbanAlert models: injected SimplePdo + small prepared-query methods; `Post` is the ActiveRecord demo
+- Models: ActiveRecord only — no parallel static Model base
 - App code **injects** `SimplePdo`; optional `Flight::db()` is for ecosystem only
 
 ---

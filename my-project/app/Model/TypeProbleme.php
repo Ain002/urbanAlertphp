@@ -7,8 +7,6 @@ namespace App\Model;
 use flight\ActiveRecord;
 
 /**
- * ActiveRecord model for a problem type.
- *
  * @property string $code
  * @property string $libelle
  */
@@ -16,11 +14,14 @@ class TypeProbleme extends ActiveRecord
 {
     protected string $primaryKey = 'code';
 
-    /**
-     * @param mixed $databaseConnection PDO / SimplePdo / mysqli connection
-     */
     public function __construct($databaseConnection)
     {
         parent::__construct($databaseConnection, 'type_probleme');
+    }
+
+    public function existsByCode(string $code): bool
+    {
+        $this->find($code);
+        return $this->isHydrated();
     }
 }

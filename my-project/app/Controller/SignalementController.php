@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\CommuneModel;
-use App\Model\ProblemeModel;
-use App\Model\SignalementModel;
-use App\Model\TypeProblemeModel;
+use App\Model\Commune;
+use App\Model\Probleme;
+use App\Model\Signalement;
+use App\Model\TypeProbleme;
 use flight\database\SimplePdo;
 use flight\Engine;
 use flight\Session;
@@ -91,8 +91,8 @@ class SignalementController
             return 'Saisissez des coordonnées valides.';
         }
 
-        $communeExists = (new CommuneModel($this->db))->existsById($values['commune_id']);
-        $typeExists = (new TypeProblemeModel($this->db))->existsByCode($values['type_probleme_code']);
+        $communeExists = (new Commune($this->db))->existsById($values['commune_id']);
+        $typeExists = (new TypeProbleme($this->db))->existsByCode($values['type_probleme_code']);
 
         if (!$communeExists || !$typeExists) {
             return 'La commune ou le type choisi n’existe plus. Rechargez le formulaire.';
@@ -119,23 +119,23 @@ class SignalementController
 
         $this->db->beginTransaction();
         try {
-            (new ProblemeModel($this->db))->create(
-                $problemId,
-                $values['commune_id'],
-                $values['type_probleme_code'],
-                $latitude,
-                $longitude
-            );
+            (new Probleme($this->db))->copyFrom([
+                'id' => $problemId,
+                'commune_id' => $values['commune_id'],
+                'type_probleme_code' => $values['type_probleme_code'],
+                'latitude' => $latitude,
+                'longitude' => $longitude,
+            ])->insert();
 
-            (new SignalementModel($this->db))->create(
-                $reportId,
-                $problemId,
-                $authorId,
-                $values['type_probleme_code'],
-                $values['description'] !== '' ? $values['description'] : null,
-                $latitude,
-                $longitude
-            );
+            (new Signalement($this->db))->copyFrom([
+                'id' => $reportId,
+                'probleme_id' => $problemId,
+                'auteur_id' => $authorId,
+                'type_probleme_code' => $values['type_probleme_code'],
+                'description' => $values['description'] !== '' ? $values['description'] : null,
+                'latitude' => $latitude,
+                'longitude' => $longitude,
+            ])->insert();
 
             $this->db->commit();
         } catch (\Throwable $exception) {
@@ -170,8 +170,8 @@ class SignalementController
 
         $this->app->render('signalement/new', [
             'csrfToken' => $csrfToken,
-            'communes' => (new CommuneModel($this->db))->getCommunes(),
-            'typesProblemes' => (new TypeProblemeModel($this->db))->getTypesProblemes(),
+            'communes' => (new Commune($this->db))->orderByColumn('nom')->findAll(),
+            'typesProblemes' => (new TypeProbleme($this->db))->orderByColumn('libelle')->findAll(),
             'values' => $values,
             'error' => $error,
             'success' => $success,
