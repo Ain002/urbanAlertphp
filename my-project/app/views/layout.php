@@ -50,11 +50,66 @@
             padding: 1.5rem;
             margin-bottom: 1rem;
         }
+        .problem-heading {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: start;
+            gap: 0.75rem;
+        }
+        .problem-heading h2 { margin-top: 0; }
+        .problem-status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.65rem;
+            border: 1px solid #3d8bfd;
+            border-radius: 999px;
+            background: #203653;
+            color: #dceaff;
+            font-size: 0.8rem;
+            font-weight: 600;
+            line-height: 1.4;
+            white-space: nowrap;
+        }
         h1 { margin-top: 0; font-size: 1.75rem; }
         .muted { color: var(--muted); font-size: 0.9rem; }
         ul.posts { list-style: none; padding: 0; margin: 0; }
         ul.posts li { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
         ul.posts li:last-child { border-bottom: none; }
+        .comment-toggle {
+            display: block;
+            width: fit-content;
+            margin-left: auto;
+            background: #0b1018;
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 0.5rem 0.75rem;
+            font: inherit;
+            cursor: pointer;
+        }
+        .comment-list { margin-top: 1rem; }
+        .comment-item { border-top: 1px solid var(--border); padding-top: 0.75rem; }
+        .comment-item h3 { font-size: 1rem; margin: 0; }
+        .comment-form { display: grid; gap: 0.5rem; margin-bottom: 1rem; }
+        .comment-form textarea {
+            display: block;
+            width: 100%;
+            margin-top: 0.35rem;
+            padding: 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font: inherit;
+        }
+        .comment-form button, .comment-more {
+            justify-self: start;
+            background: #0b1018;
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 0.5rem 0.75rem;
+            font: inherit;
+            cursor: pointer;
+        }
         code {
             background: #0b1018;
             padding: 0.15rem 0.4rem;
