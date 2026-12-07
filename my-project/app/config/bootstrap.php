@@ -72,6 +72,11 @@ $app->set('flight.allow_method_override', false);
 $app->set('flight.views.restrict_to_path', true);
 
 // CSP nonce per request (used by SecurityHeadersMiddleware and PHP views)
+// Keep native View templates inside flight.views.path.
+// Harmless on older core that ignores the key; applied when flightphp/core supports it.
+$app->set('flight.views.restrict_to_path', true);
+
+// CSP nonce per request (used by SecurityHeadersMiddleware + PHP views)
 $nonce = bin2hex(random_bytes(16));
 $app->set('csp_nonce', $nonce);
 

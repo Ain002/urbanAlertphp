@@ -4,11 +4,12 @@
  * Application routes.
  *
  * @var \flight\net\Router $router
- * @var \flight\Engine<object> $app
+ * @var \flight\Engine $app
  * @var \App\Utils\Config $config
  */
 
 use App\Controller\HomeController;
+use App\Controller\ProblemeController;
 use App\Controller\PostController;
 use App\Controller\RoleTestController;
 use App\Controller\SignalementController;

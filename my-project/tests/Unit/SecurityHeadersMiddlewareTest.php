@@ -43,6 +43,10 @@ class SecurityHeadersMiddlewareTest extends TestCase
 
         $this->assertArrayHasKey('Content-Security-Policy', $headers);
         $this->assertStringContainsString('nonce-abc123nonce', $headers['Content-Security-Policy']);
+        $this->assertStringContainsString(
+            'frame-src \'self\' https://www.openstreetmap.org',
+            $headers['Content-Security-Policy']
+        );
         $this->assertSame('SAMEORIGIN', $headers['X-Frame-Options']);
         $this->assertSame('nosniff', $headers['X-Content-Type-Options']);
         $this->assertArrayHasKey('Strict-Transport-Security', $headers);

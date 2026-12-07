@@ -1,0 +1,463 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use DateTimeImmutable;
+use App\Utils\Config;
+use flight\database\SimplePdo;
+use flight\Engine;
+use flight\Session;
+
+class ProblemeController
+{
+    private const PAGE_SIZE = 3;
+
+    /** @var Engine */
+    private $app;
+
+    /** @var SimplePdo */
+    private $db;
+
+    /** @var Session */
+    private $session;
+
+    /** @var Config */
+    private $config;
+
+    /**
+     * @param Engine $app
+     */
+    public function __construct(Engine $app, SimplePdo $db, Session $session, Config $config)
+    {
+        $this->app = $app;
+        $this->db = $db;
+        $this->session = $session;
+        $this->config = $config;
+    }
+
+    public function index(): void
+    {
+        $csrfToken = $this->session->get('probleme_comment_csrf');
+        if (!is_string($csrfToken)) {
+            $csrfToken = bin2hex(random_bytes(32));
+            $this->session->set('probleme_comment_csrf', $csrfToken);
+        }
+
+        $query = $this->app->request()->query->getData();
+        $typeOptions = $this->db->fetchAll(
+            'SELECT code, libelle FROM type_probleme ORDER BY libelle COLLATE NOCASE'
+        );
+        $communeOptions = $this->db->fetchAll(
+            'SELECT id, nom FROM commune ORDER BY nom COLLATE NOCASE'
+        );
+        $statusOptions = $this->db->fetchAll(
+            'SELECT code, libelle FROM statut_probleme ORDER BY ordre'
+        );
+        $typeCodes = [];
+        foreach ($typeOptions as $option) {
+            $typeCodes[] = (string) $option['code'];
+        }
+        $communeIds = [];
+        foreach ($communeOptions as $option) {
+            $communeIds[] = (string) $option['id'];
+        }
+        $statusCodes = [];
+        foreach ($statusOptions as $option) {
+            $statusCodes[] = (string) $option['code'];
+        }
+        $filters = $this->normalizeFilters($query, $typeCodes, $communeIds, $statusCodes);
+        if ($filters === false) {
+            $this->app->halt(400, 'Un ou plusieurs filtres sont invalides.');
+            return;
+        }
+
+        $currentPage = $this->pageNumber($query['page'] ?? null);
+        $filterConditions = [];
+        $filterParameters = [];
+        if ($filters['type'] !== '') {
+            $filterConditions[] = 'probleme.type_probleme_code = ?';
+            $filterParameters[] = $filters['type'];
+        }
+        if ($filters['commune'] !== '') {
+            $filterConditions[] = 'probleme.commune_id = ?';
+            $filterParameters[] = $filters['commune'];
+        }
+        if ($filters['statut'] !== '') {
+            $filterConditions[] = 'probleme.statut_code = ?';
+            $filterParameters[] = $filters['statut'];
+        }
+        if ($filters['date_min'] !== '') {
+            $filterConditions[] = 'probleme.date_creation >= ?';
+            $filterParameters[] = (new DateTimeImmutable($filters['date_min']))->getTimestamp();
+        }
+        if ($filters['date_max'] !== '') {
+            $filterConditions[] = 'probleme.date_creation < ?';
+            $filterParameters[] = (new DateTimeImmutable($filters['date_max']))
+                ->modify('+1 day')
+                ->getTimestamp();
+        }
+        $filterSql = $filterConditions === [] ? '' : ' WHERE ' . implode(' AND ', $filterConditions);
+        $countRows = $this->db->fetchAll(
+            'SELECT COUNT(*) AS total FROM probleme' . $filterSql,
+            $filterParameters
+        );
+        $totalProblems = (int) $countRows[0]['total'];
+        $totalPages = max(1, (int) ceil($totalProblems / self::PAGE_SIZE));
+        $currentPage = min($currentPage, $totalPages);
+        $offset = ($currentPage - 1) * self::PAGE_SIZE;
+
+        $rows = $this->db->fetchAll(
+            'WITH problemes_page AS (
+                 SELECT type.libelle AS type_libelle,
+                        probleme.titre AS description,
+                        commune.nom AS commune,
+                        probleme.latitude,
+                        probleme.longitude,
+                        statut.libelle AS statut_libelle,
+                        probleme.date_creation,
+                        probleme.date_maj,
+                        probleme.id AS probleme_id_internal
+                   FROM probleme
+                   JOIN type_probleme AS type
+                     ON type.code = probleme.type_probleme_code
+                   JOIN commune
+                     ON commune.id = probleme.commune_id
+                   JOIN statut_probleme AS statut
+                     ON statut.code = probleme.statut_code
+                  ' . $filterSql . '
+                  ORDER BY probleme.date_maj DESC, probleme.date_creation DESC, probleme.id DESC
+                  LIMIT ? OFFSET ?
+             )
+             SELECT problemes_page.*,
+                 commentaire.auteur_id,
+                 auteur.nom AS auteur_nom,
+                 auteur.prenom AS auteur_prenom,
+                 commentaire.texte AS commentaire_texte,
+                 commentaire.date_creation AS commentaire_date
+               FROM problemes_page
+               LEFT JOIN commentaire
+                 ON commentaire.probleme_id = problemes_page.probleme_id_internal
+                AND commentaire.visibilite = \'public\'
+               LEFT JOIN compte AS auteur
+                 ON auteur.id = commentaire.auteur_id
+              ORDER BY problemes_page.date_maj DESC, problemes_page.date_creation DESC,
+                       problemes_page.probleme_id_internal DESC,
+                       commentaire.date_creation DESC, commentaire.id DESC',
+            array_merge($filterParameters, [self::PAGE_SIZE, $offset])
+        );
+
+        $problemes = [];
+        $problemeIndexes = [];
+        foreach ($rows as $row) {
+            $problemId = (string) $row['probleme_id_internal'];
+            if (!isset($problemeIndexes[$problemId])) {
+                $problemeIndexes[$problemId] = count($problemes);
+                $problemes[] = [
+                    'form_id' => $problemId,
+                    'type_libelle' => (string) $row['type_libelle'],
+                    'description' => $row['description'] === null ? null : (string) $row['description'],
+                    'commune' => (string) $row['commune'],
+                    'latitude' => (float) $row['latitude'],
+                    'longitude' => (float) $row['longitude'],
+                    'statut_libelle' => (string) $row['statut_libelle'],
+                    'date_creation' => (int) $row['date_creation'],
+                    'commentaires' => [],
+                ];
+            }
+
+            if ($row['commentaire_texte'] !== null) {
+                $auteur = $row['auteur_id'] === null
+                    ? 'utilisateur anonyme'
+                    : trim((string) $row['auteur_prenom'] . ' ' . (string) $row['auteur_nom']);
+
+                $problemeIndex = $problemeIndexes[$problemId];
+                $problemes[$problemeIndex]['commentaires'][] = [
+                    'auteur' => $auteur,
+                    'date_creation' => (int) $row['commentaire_date'],
+                    'texte' => (string) $row['commentaire_texte'],
+                ];
+            }
+        }
+
+        $this->app->render('problemes/index', [
+            'problemes' => $problemes,
+            'csrf_token' => $csrfToken,
+            'type_options' => $typeOptions,
+            'commune_options' => $communeOptions,
+            'status_options' => $statusOptions,
+            'filters' => $filters,
+            'current_page' => $currentPage,
+            'total_pages' => $totalPages,
+            'previous_page_url' => $currentPage > 1
+                ? $this->problemListUrl($currentPage - 1, $filters)
+                : null,
+            'next_page_url' => $currentPage < $totalPages
+                ? $this->problemListUrl($currentPage + 1, $filters)
+                : null,
+        ]);
+    }
+
+    /**
+     * @param string|int $id
+     */
+    public function show($id): void
+    {
+        $rows = $this->db->fetchAll(
+            'SELECT type.libelle AS type_libelle,
+                    probleme.titre AS description,
+                    commune.nom AS commune,
+                    probleme.latitude,
+                    probleme.longitude,
+                    statut.libelle AS statut_libelle,
+                    probleme.date_creation
+               FROM probleme
+               JOIN type_probleme AS type
+                 ON type.code = probleme.type_probleme_code
+               JOIN commune
+                 ON commune.id = probleme.commune_id
+               JOIN statut_probleme AS statut
+                 ON statut.code = probleme.statut_code
+              WHERE probleme.id = ?',
+            [$id]
+        );
+
+        if ($rows === []) {
+            $this->app->halt(404, 'Problème introuvable.');
+            return;
+        }
+
+        $row = $rows[0];
+        $latitude = (float) $row['latitude'];
+        $longitude = (float) $row['longitude'];
+        $latitudeText = number_format($latitude, 6, '.', '');
+        $longitudeText = number_format($longitude, 6, '.', '');
+        $bbox = implode(',', [
+            number_format(max(-180.0, $longitude - 0.005), 6, '.', ''),
+            number_format(max(-90.0, $latitude - 0.005), 6, '.', ''),
+            number_format(min(180.0, $longitude + 0.005), 6, '.', ''),
+            number_format(min(90.0, $latitude + 0.005), 6, '.', ''),
+        ]);
+        $mapUrl = 'https://www.openstreetmap.org/export/embed.html?' . http_build_query([
+            'bbox' => $bbox,
+            'layer' => 'mapnik',
+            'marker' => $latitudeText . ',' . $longitudeText,
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        $this->app->render('problemes/show', [
+            'probleme' => [
+                'type_libelle' => (string) $row['type_libelle'],
+                'description' => $row['description'] === null ? null : (string) $row['description'],
+                'commune' => (string) $row['commune'],
+                'latitude' => $latitude,
+                'longitude' => $longitude,
+                'statut_libelle' => (string) $row['statut_libelle'],
+                'date_creation' => (int) $row['date_creation'],
+            ],
+            'map_url' => $mapUrl,
+        ]);
+    }
+
+    public function addComment(): void
+    {
+        $data = $this->app->request()->data->getData();
+        $providedToken = $data['csrf_token'] ?? null;
+        $expectedToken = $this->session->get('probleme_comment_csrf');
+
+        if (
+            !is_string($expectedToken)
+            || !is_string($providedToken)
+            || !hash_equals($expectedToken, $providedToken)
+        ) {
+            $this->app->halt(403, 'Jeton de sécurité invalide.');
+            return;
+        }
+
+        $problemId = $data['probleme_id'] ?? null;
+        $rawText = $data['texte'] ?? null;
+        if (!is_string($problemId) || trim($problemId) === '') {
+            $this->app->halt(400, 'Problème invalide.');
+            return;
+        }
+
+        $text = is_string($rawText) ? trim($rawText) : '';
+        if ($text === '' || preg_match('/\A.{1,2000}\z/us', $text) !== 1) {
+            $this->app->halt(400, 'Le commentaire doit contenir entre 1 et 2 000 caractères.');
+            return;
+        }
+
+        if ($this->db->fetchAll('SELECT id FROM probleme WHERE id = ?', [$problemId]) === []) {
+            $this->app->halt(404, 'Problème introuvable.');
+            return;
+        }
+
+        $typeRows = $this->db->fetchAll('SELECT code FROM type_probleme');
+        $communeRows = $this->db->fetchAll('SELECT id FROM commune');
+        $statusRows = $this->db->fetchAll('SELECT code FROM statut_probleme');
+        $typeCodes = [];
+        foreach ($typeRows as $row) {
+            $typeCodes[] = (string) $row['code'];
+        }
+        $communeIds = [];
+        foreach ($communeRows as $row) {
+            $communeIds[] = (string) $row['id'];
+        }
+        $statusCodes = [];
+        foreach ($statusRows as $row) {
+            $statusCodes[] = (string) $row['code'];
+        }
+        $filters = $this->normalizeFilters($data, $typeCodes, $communeIds, $statusCodes);
+        if ($filters === false) {
+            $this->app->halt(400, 'Un ou plusieurs filtres sont invalides.');
+            return;
+        }
+
+        $statement = $this->db->prepare(
+            "INSERT INTO commentaire (probleme_id, auteur_id, texte, visibilite)
+             VALUES (?, NULL, ?, 'public')"
+        );
+        $statement->execute([$problemId, $text]);
+
+        $response = $this->app->response();
+        $response->clearBody();
+        $response->status(303);
+        $response->header(
+            'Location',
+            $this->problemListUrl($this->pageNumber($data['page'] ?? null), $filters)
+        );
+        $response->send();
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @param list<string> $typeCodes
+     * @param list<string> $communeIds
+     * @param list<string> $statusCodes
+     * @return array{type: string, commune: string, statut: string, date_min: string, date_max: string}|false
+     */
+    private function normalizeFilters(
+        array $input,
+        array $typeCodes,
+        array $communeIds,
+        array $statusCodes
+    )
+    {
+        $type = $this->filterOption($input['type'] ?? null, $typeCodes);
+        $commune = $this->filterOption($input['commune'] ?? null, $communeIds);
+        $status = $this->filterOption($input['statut'] ?? null, $statusCodes);
+        $dateMin = $this->filterDate($input['date_min'] ?? null);
+        $dateMax = $this->filterDate($input['date_max'] ?? null);
+
+        if (
+            $type === false
+            || $commune === false
+            || $status === false
+            || $dateMin === false
+            || $dateMax === false
+            || ($dateMin !== '' && $dateMax !== '' && $dateMin > $dateMax)
+        ) {
+            return false;
+        }
+
+        return [
+            'type' => $type,
+            'commune' => $commune,
+            'statut' => $status,
+            'date_min' => $dateMin,
+            'date_max' => $dateMax,
+        ];
+    }
+
+    /**
+     * @param mixed $value
+     * @param list<string> $allowedValues
+     * @return string|false
+     */
+    private function filterOption($value, array $allowedValues)
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        if (!is_string($value) || !in_array($value, $allowedValues, true)) {
+            return false;
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param mixed $value
+     * @return string|false
+     */
+    private function filterDate($value)
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        if (!is_string($value) || preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) !== 1) {
+            return false;
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        $errors = DateTimeImmutable::getLastErrors();
+        if (
+            $date === false
+            || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+            || $date->format('Y-m-d') !== $value
+        ) {
+            return false;
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param array{type: string, commune: string, statut: string, date_min: string, date_max: string} $filters
+     */
+    private function problemListUrl(int $page, array $filters): string
+    {
+        $parameters = [];
+        if ($filters['type'] !== '') {
+            $parameters['type'] = $filters['type'];
+        }
+        if ($filters['commune'] !== '') {
+            $parameters['commune'] = $filters['commune'];
+        }
+        if ($filters['statut'] !== '') {
+            $parameters['statut'] = $filters['statut'];
+        }
+        if ($filters['date_min'] !== '') {
+            $parameters['date_min'] = $filters['date_min'];
+        }
+        if ($filters['date_max'] !== '') {
+            $parameters['date_max'] = $filters['date_max'];
+        }
+        if ($page > 1) {
+            $parameters['page'] = $page;
+        }
+
+        $query = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+        $url = $this->config->baseUrl() . 'problemes';
+
+        return $query === '' ? $url : $url . '?' . $query;
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private function pageNumber($value): int
+    {
+        if (!is_string($value) && !is_int($value)) {
+            return 1;
+        }
+
+        $page = filter_var($value, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        return is_int($page) ? $page : 1;
+    }
+}
