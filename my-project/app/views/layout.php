@@ -137,7 +137,7 @@
         .problem-filters h2 { grid-column: 1 / -1; margin: 0; font-size: 1.15rem; }
         .problem-filter-fields {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 1rem;
             grid-column: 1 / -1;
         }

@@ -52,6 +52,9 @@ class ProblemeController
         $communeOptions = $this->db->fetchAll(
             'SELECT id, nom FROM commune ORDER BY nom COLLATE NOCASE'
         );
+        $statusOptions = $this->db->fetchAll(
+            'SELECT code, libelle FROM statut_probleme ORDER BY ordre'
+        );
         $typeCodes = [];
         foreach ($typeOptions as $option) {
             $typeCodes[] = (string) $option['code'];
@@ -60,7 +63,11 @@ class ProblemeController
         foreach ($communeOptions as $option) {
             $communeIds[] = (string) $option['id'];
         }
-        $filters = $this->normalizeFilters($query, $typeCodes, $communeIds);
+        $statusCodes = [];
+        foreach ($statusOptions as $option) {
+            $statusCodes[] = (string) $option['code'];
+        }
+        $filters = $this->normalizeFilters($query, $typeCodes, $communeIds, $statusCodes);
         if ($filters === false) {
             $this->app->halt(400, 'Un ou plusieurs filtres sont invalides.');
             return;
@@ -76,6 +83,10 @@ class ProblemeController
         if ($filters['commune'] !== '') {
             $filterConditions[] = 'probleme.commune_id = ?';
             $filterParameters[] = $filters['commune'];
+        }
+        if ($filters['statut'] !== '') {
+            $filterConditions[] = 'probleme.statut_code = ?';
+            $filterParameters[] = $filters['statut'];
         }
         if ($filters['date_min'] !== '') {
             $filterConditions[] = 'probleme.date_creation >= ?';
@@ -175,6 +186,7 @@ class ProblemeController
             'csrf_token' => $csrfToken,
             'type_options' => $typeOptions,
             'commune_options' => $communeOptions,
+            'status_options' => $statusOptions,
             'filters' => $filters,
             'current_page' => $currentPage,
             'total_pages' => $totalPages,
@@ -282,6 +294,7 @@ class ProblemeController
 
         $typeRows = $this->db->fetchAll('SELECT code FROM type_probleme');
         $communeRows = $this->db->fetchAll('SELECT id FROM commune');
+        $statusRows = $this->db->fetchAll('SELECT code FROM statut_probleme');
         $typeCodes = [];
         foreach ($typeRows as $row) {
             $typeCodes[] = (string) $row['code'];
@@ -290,7 +303,11 @@ class ProblemeController
         foreach ($communeRows as $row) {
             $communeIds[] = (string) $row['id'];
         }
-        $filters = $this->normalizeFilters($data, $typeCodes, $communeIds);
+        $statusCodes = [];
+        foreach ($statusRows as $row) {
+            $statusCodes[] = (string) $row['code'];
+        }
+        $filters = $this->normalizeFilters($data, $typeCodes, $communeIds, $statusCodes);
         if ($filters === false) {
             $this->app->halt(400, 'Un ou plusieurs filtres sont invalides.');
             return;
@@ -316,18 +333,26 @@ class ProblemeController
      * @param array<string, mixed> $input
      * @param list<string> $typeCodes
      * @param list<string> $communeIds
-     * @return array{type: string, commune: string, date_min: string, date_max: string}|false
+     * @param list<string> $statusCodes
+     * @return array{type: string, commune: string, statut: string, date_min: string, date_max: string}|false
      */
-    private function normalizeFilters(array $input, array $typeCodes, array $communeIds)
+    private function normalizeFilters(
+        array $input,
+        array $typeCodes,
+        array $communeIds,
+        array $statusCodes
+    )
     {
         $type = $this->filterOption($input['type'] ?? null, $typeCodes);
         $commune = $this->filterOption($input['commune'] ?? null, $communeIds);
+        $status = $this->filterOption($input['statut'] ?? null, $statusCodes);
         $dateMin = $this->filterDate($input['date_min'] ?? null);
         $dateMax = $this->filterDate($input['date_max'] ?? null);
 
         if (
             $type === false
             || $commune === false
+            || $status === false
             || $dateMin === false
             || $dateMax === false
             || ($dateMin !== '' && $dateMax !== '' && $dateMin > $dateMax)
@@ -338,6 +363,7 @@ class ProblemeController
         return [
             'type' => $type,
             'commune' => $commune,
+            'statut' => $status,
             'date_min' => $dateMin,
             'date_max' => $dateMax,
         ];
@@ -389,7 +415,7 @@ class ProblemeController
     }
 
     /**
-     * @param array{type: string, commune: string, date_min: string, date_max: string} $filters
+     * @param array{type: string, commune: string, statut: string, date_min: string, date_max: string} $filters
      */
     private function problemListUrl(int $page, array $filters): string
     {
@@ -399,6 +425,9 @@ class ProblemeController
         }
         if ($filters['commune'] !== '') {
             $parameters['commune'] = $filters['commune'];
+        }
+        if ($filters['statut'] !== '') {
+            $parameters['statut'] = $filters['statut'];
         }
         if ($filters['date_min'] !== '') {
             $parameters['date_min'] = $filters['date_min'];

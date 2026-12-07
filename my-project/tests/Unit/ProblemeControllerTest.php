@@ -92,6 +92,7 @@ class ProblemeControllerTest extends TestCase
             'page' => '2',
             'type' => 'route',
             'commune' => 'private-commune-id',
+            'statut' => 'signale',
             'date_min' => $filterDate,
             'date_max' => $filterDate,
         ]);
@@ -115,7 +116,7 @@ class ProblemeControllerTest extends TestCase
                         && $data['filters']['type'] === 'route'
                         && $data['filters']['commune'] === 'private-commune-id'
                         && $data['previous_page_url'] === '/problemes?type=route'
-                            . '&commune=private-commune-id&date_min=' . $filterDate
+                            . '&commune=private-commune-id&statut=signale&date_min=' . $filterDate
                             . '&date_max=' . $filterDate;
                 })
             );
@@ -180,6 +181,44 @@ class ProblemeControllerTest extends TestCase
                         && $data['problemes'][0]['description'] === 'Dans la période'
                         && $data['filters']['type'] === 'eau'
                         && $data['filters']['commune'] === 'second-commune-id';
+                })
+            );
+
+        (new ProblemeController(
+            $app,
+            $db,
+            new Session(['test_mode' => true]),
+            new Config(['app' => ['base_url' => '/']])
+        ))->index();
+    }
+
+    public function testIndexFiltersByStatus(): void
+    {
+        $db = $this->createDatabase();
+        $db->exec("INSERT INTO statut_probleme VALUES ('en_traitement', 'En traitement', 2, 0)");
+        $db->exec(
+            "INSERT INTO probleme VALUES (
+                'other-status-problem', 'private-commune-id', 'route',
+                'Problème en traitement.', -18.9, 47.5,
+                'en_traitement', 1765140000, 1765140001
+            )"
+        );
+
+        $request = new Request();
+        $request->query->setData(['statut' => 'signale']);
+        $app = $this->getMockBuilder(Engine::class)
+            ->disableOriginalConstructor()
+            ->addMethods(['render', 'request'])
+            ->getMock();
+        $app->method('request')->willReturn($request);
+        $app->expects($this->once())
+            ->method('render')
+            ->with(
+                'problemes/index',
+                $this->callback(static function (array $data): bool {
+                    return count($data['problemes']) === 1
+                        && $data['problemes'][0]['form_id'] === 'private-problem-id'
+                        && $data['filters']['statut'] === 'signale';
                 })
             );
 
@@ -332,9 +371,14 @@ class ProblemeControllerTest extends TestCase
             'total_pages' => 2,
             'type_options' => [['code' => 'route', 'libelle' => 'Route']],
             'commune_options' => [['id' => 'private-commune-id', 'nom' => 'Antananarivo']],
+            'status_options' => [
+                ['code' => 'signale', 'libelle' => 'Signalé'],
+                ['code' => 'en_traitement', 'libelle' => 'En traitement'],
+            ],
             'filters' => [
                 'type' => '',
                 'commune' => '',
+                'statut' => 'signale',
                 'date_min' => '',
                 'date_max' => '',
             ],
@@ -387,6 +431,8 @@ class ProblemeControllerTest extends TestCase
         $this->assertStringContainsString('name="page" value="1"', $html);
         $this->assertStringContainsString('name="type"', $html);
         $this->assertStringContainsString('name="commune"', $html);
+        $this->assertStringContainsString('name="statut"', $html);
+        $this->assertMatchesRegularExpression('/value="signale"\s+selected/', $html);
         $this->assertStringContainsString('name="date_min"', $html);
         $this->assertStringContainsString('name="date_max"', $html);
         $this->assertStringContainsString('class="problem-pagination"', $html);
@@ -440,7 +486,14 @@ class ProblemeControllerTest extends TestCase
         $db = new SimplePdo('sqlite::memory:');
         $db->exec('CREATE TABLE commune (id TEXT PRIMARY KEY, nom TEXT)');
         $db->exec('CREATE TABLE type_probleme (code TEXT PRIMARY KEY, libelle TEXT)');
-        $db->exec('CREATE TABLE statut_probleme (code TEXT PRIMARY KEY, libelle TEXT)');
+        $db->exec(
+            'CREATE TABLE statut_probleme (
+                code TEXT PRIMARY KEY,
+                libelle TEXT,
+                ordre INTEGER,
+                est_final INTEGER
+            )'
+        );
         $db->exec('CREATE TABLE compte (id TEXT PRIMARY KEY, nom TEXT NOT NULL, prenom TEXT)');
         $db->exec(
             'CREATE TABLE probleme (
@@ -467,7 +520,7 @@ class ProblemeControllerTest extends TestCase
         );
         $db->exec("INSERT INTO commune VALUES ('private-commune-id', 'Antananarivo')");
         $db->exec("INSERT INTO type_probleme VALUES ('route', 'Route endommagée ou barrée')");
-        $db->exec("INSERT INTO statut_probleme VALUES ('signale', 'Signalé')");
+        $db->exec("INSERT INTO statut_probleme VALUES ('signale', 'Signalé', 1, 0)");
         $db->exec("INSERT INTO compte VALUES ('author-1', 'Martin', 'Aïcha')");
         $db->exec(
             "INSERT INTO probleme VALUES (

@@ -16,7 +16,8 @@
 /**
  * @var array<int, array{code: string, libelle: string}> $type_options
  * @var array<int, array{id: string, nom: string}> $commune_options
- * @var array{type: string, commune: string, date_min: string, date_max: string} $filters
+ * @var array<int, array{code: string, libelle: string}> $status_options
+ * @var array{type: string, commune: string, statut: string, date_min: string, date_max: string} $filters
  */
 /** @var callable(mixed): string $escapeHtml */
 /** @var string $csp_nonce */
@@ -60,6 +61,20 @@ ob_start();
                         <?php if ($filters['commune'] === $commune['id']): ?>selected<?php endif; ?>
                     >
                         <?= $escapeHtml($commune['nom']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label>
+            Statut
+            <select name="statut">
+                <option value="">Tous les statuts</option>
+                <?php foreach ($status_options as $status): ?>
+                    <option
+                        value="<?= $escapeHtml($status['code']) ?>"
+                        <?php if ($filters['statut'] === $status['code']): ?>selected<?php endif; ?>
+                    >
+                        <?= $escapeHtml($status['libelle']) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
@@ -114,6 +129,7 @@ ob_start();
                     <input type="hidden" name="page" value="<?= $escapeHtml($current_page) ?>">
                     <input type="hidden" name="type" value="<?= $escapeHtml($filters['type']) ?>">
                     <input type="hidden" name="commune" value="<?= $escapeHtml($filters['commune']) ?>">
+                    <input type="hidden" name="statut" value="<?= $escapeHtml($filters['statut']) ?>">
                     <input type="hidden" name="date_min" value="<?= $escapeHtml($filters['date_min']) ?>">
                     <input type="hidden" name="date_max" value="<?= $escapeHtml($filters['date_max']) ?>">
                     <label>
