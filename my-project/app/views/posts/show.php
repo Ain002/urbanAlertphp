@@ -1,20 +1,16 @@
 <?php
-
-/** @var \App\Model\Post $post */
-/** @var string $base_url */
-/** @var callable(mixed): string $escapeHtml */
-
-$pageTitle = $post->title . ' — FlightPHP Skeleton';
+$escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+$title = (string) $post->title . ' — FlightPHP Skeleton';
 ob_start();
 ?>
 <div class="card">
-    <p class="muted"><a href="<?= $escapeHtml($base_url) ?>posts">← All posts</a></p>
-    <h1><?= $escapeHtml($post->title) ?></h1>
-    <p><?= $escapeHtml($post->content) ?></p>
+    <p class="muted"><a href="<?= $escape(($base_url ?? '/') . 'posts') ?>">← All posts</a></p>
+    <h1><?= $escape($post->title) ?></h1>
+    <p><?= $escape($post->content) ?></p>
     <?php if ($post->created_at): ?>
-        <p class="muted">Created <?= $escapeHtml($post->created_at) ?></p>
+        <p class="muted">Created <?= $escape($post->created_at) ?></p>
     <?php endif; ?>
 </div>
 <?php
-$content = (string) ob_get_clean();
+$content = ob_get_clean();
 require dirname(__DIR__) . '/layout.php';

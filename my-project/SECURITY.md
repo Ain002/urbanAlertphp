@@ -59,8 +59,8 @@ When adding pages with third-party scripts, styles, or iframes, **update CSP del
 ## Input, output, and XSS
 
 - Read input via **`$app->request()`** (query, data, cookies) — not `$_GET` / `$_POST` / `$_COOKIE` in app code.
-- **PHP views must escape dynamic HTML** with the shared `$escapeHtml($value)` helper before output. Do not echo untrusted values directly.
-- Bootstrap sets **`flight.views.restrict_to_path` to `true`** so Flight's native `View` cannot include templates outside `flight.views.path`. Do not turn this off without a documented reason.
+- PHP views do not auto-escape. Escape every dynamic value with `htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')` before output.
+- Bootstrap sets **`flight.views.restrict_to_path` to `true`** so Flight's `View` cannot include templates outside `flight.views.path`. Do not turn this off without a documented reason.
 - Bootstrap also sets **`flight.allow_method_override` to `false`**. Only re-enable it if you need HTML forms to spoof `PUT`/`DELETE` via `_method`.
 - For JSON APIs, do not reflect unsanitized input into HTML elsewhere without escaping.
 - Validate and authorize **server-side**; never trust client-only checks.

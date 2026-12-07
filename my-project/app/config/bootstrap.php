@@ -67,6 +67,11 @@ $app->set('flight.views.extension', '.php');
 $app->set('flight.content_length', false);
 // Harden: do not allow X-HTTP-Method-Override / _method spoofing unless you need it
 $app->set('flight.allow_method_override', false);
+// Harden: keep PHP View templates inside flight.views.path.
+// Harmless on older core that ignores the key; applied when flightphp/core supports it.
+$app->set('flight.views.restrict_to_path', true);
+
+// CSP nonce per request (used by SecurityHeadersMiddleware and PHP views)
 // Keep native View templates inside flight.views.path.
 // Harmless on older core that ignores the key; applied when flightphp/core supports it.
 $app->set('flight.views.restrict_to_path', true);

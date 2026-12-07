@@ -1,22 +1,16 @@
 <?php
-
-/** @var string $message */
-/** @var string $env */
-/** @var bool $debug */
-/** @var string $base_url */
-/** @var callable(mixed): string $escapeHtml */
-
-$pageTitle = 'Welcome — FlightPHP Skeleton';
+$escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+$title = 'Welcome — FlightPHP Skeleton';
 ob_start();
 ?>
 <div class="card">
     <h1>Welcome to FlightPHP</h1>
-    <?php if ($message !== ''): ?>
-        <p><?= $escapeHtml($message) ?></p>
+    <?php if (!empty($message)): ?>
+        <p><?= $escape($message) ?></p>
     <?php endif; ?>
     <p class="muted">
-        Environment: <code><?= $escapeHtml($env) ?></code>
-        · Debug: <code><?= $debug ? 'on' : 'off' ?></code>
+        Environment: <code><?= $escape($env ?? '') ?></code>
+        · Debug: <code><?= !empty($debug) ? 'on' : 'off' ?></code>
     </p>
 </div>
 <div class="card">
@@ -24,10 +18,10 @@ ob_start();
     <ol>
         <li>Read <code>AGENTS.md</code> for AI-friendly project rules</li>
         <li>Run <code>php runway migrate</code> to create the sample posts table</li>
-        <li>Open <a href="<?= $escapeHtml($base_url) ?>posts">/posts</a> for the ActiveRecord example</li>
+        <li>Open <a href="<?= $escape(($base_url ?? '/') . 'posts') ?>">/posts</a> for the ActiveRecord example</li>
         <li>Add a route in <code>app/config/routes.php</code> and a controller under <code>App\Controller</code></li>
     </ol>
 </div>
 <?php
-$content = (string) ob_get_clean();
+$content = ob_get_clean();
 require __DIR__ . '/layout.php';
