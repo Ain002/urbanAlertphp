@@ -1,10 +1,15 @@
+<?php
+$escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+$title = $title ?? 'FlightPHP Skeleton';
+$content = $content ?? '';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}FlightPHP Skeleton{% endblock %}</title>
-    <style nonce="{{ csp_nonce }}">
+    <title><?= $escape($title) ?></title>
+    <style nonce="<?= $escape($csp_nonce ?? '') ?>">
         :root {
             --bg: #0f1419;
             --panel: #1a2332;
@@ -54,19 +59,16 @@
             font-size: 0.9em;
         }
     </style>
-    {% block head %}{% endblock %}
 </head>
 <body>
     <header>
         <div class="brand">FlightPHP</div>
         <nav>
-            <a href="{{ base_url }}">Home</a>
-            <a href="{{ base_url }}posts">Posts</a>
-            <a href="{{ base_url }}api/posts">API</a>
+            <a href="<?= $escape($base_url ?? '/') ?>">Home</a>
+            <a href="<?= $escape(($base_url ?? '/') . 'posts') ?>">Posts</a>
+            <a href="<?= $escape(($base_url ?? '/') . 'api/posts') ?>">API</a>
         </nav>
     </header>
-    <main>
-        {% block body %}{% endblock %}
-    </main>
+    <main><?= $content ?></main>
 </body>
 </html>

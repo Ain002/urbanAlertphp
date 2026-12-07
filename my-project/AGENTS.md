@@ -18,8 +18,8 @@
 |------------------------|------|
 | Controllers | [app/Controller/AGENTS.md](app/Controller/AGENTS.md) |
 | Middleware | [app/Middleware/AGENTS.md](app/Middleware/AGENTS.md) |
-| Models (ActiveRecord) | [app/Model/AGENTS.md](app/Model/AGENTS.md) |
-| Twig templates | [app/views/AGENTS.md](app/views/AGENTS.md) |
+| Models | [app/Model/AGENTS.md](app/Model/AGENTS.md) |
+| PHP views | [app/views/AGENTS.md](app/views/AGENTS.md) |
 | Runway CLI commands | [app/commands/AGENTS.md](app/commands/AGENTS.md) |
 | Bootstrap / routes / services / config.php | [app/config/AGENTS.md](app/config/AGENTS.md) |
 | Utils classes (`Config`, `Env`, …) | [app/Utils/AGENTS.md](app/Utils/AGENTS.md) |
@@ -44,7 +44,7 @@ public/index.php
       → $config = new App\Utils\Config($merged)
       → apply flight.* + timezone + CSP nonce from Config
       → app/config/services.php
-          Tracy, SimplePdo, Twig, Session,
+          Tracy, SimplePdo, PHP views, Session,
           Dice + Engine substitutions + shared services,
           registerContainerHandler
       → app/config/routes.php
@@ -60,8 +60,8 @@ public/index.php
 3. **No `Flight::` facade in app layer** — controllers, middleware, models, view logic. Inject `flight\Engine` and services. Bootstrap/services may use `Flight::app()`.
 4. **No `$_ENV` / superglobals** outside bootstrap + `App\Utils\Env` / `Config::mergeEnv`. Controllers use `Config` and `$app->request()`.
 5. **Namespaces are `App\…`** — `App\Controller`, `App\Middleware`, `App\Model`, `App\Utils`, `App\Command`.
-6. **Data path** — **ActiveRecord** for models; **SimplePdo** for connection, migrations, raw SQL.
-7. **Views** — **Twig only** under `app/views/`. `$app->render('name', $data)` maps to Twig.
+6. **Data path** — UrbanAlert models use **SimplePdo** for prepared table queries; `Post` remains the starter's ActiveRecord example.
+7. **Views** — PHP templates under `app/views/`. `$app->render('name', $data)` maps to `flight\template\View`.
 8. **Docs teach APIs; this repo teaches layout** — adapt one-file `Flight::` demos into this tree (see README “Flight docs ↔ this skeleton”).
 9. **Security is explicit** — see SECURITY.md; do not weaken headers, leak secrets, or trust client input.
 
@@ -76,7 +76,7 @@ public/index.php
 | Models | `App\Model\…` → `app/Model/` |
 | Utils classes | `App\Utils\…` → `app/Utils/` |
 | CLI commands | `App\Command\…` → `app/commands/` (Runway scans this path) |
-| Views | `app/views/*.twig` (not PHP classes) |
+| Views | `app/views/*.php` (HTML templates, not classes) |
 | Framework | `flight\…` (unchanged) |
 
 Composer PSR-4: `"App\\": "app/"`. Directory names **must** match case on Linux.
@@ -92,10 +92,10 @@ Composer PSR-4: `"App\\": "app/"`. Directory names **must** match case on Linux.
 | Route | `app/config/routes.php` | Prefer `[Controller::class, 'method']` so Dice builds the controller |
 | Controller | `app/Controller/` | Constructor injection; see scoped AGENTS |
 | Middleware | `app/Middleware/` | `before(array $params)` / optional `after`; attach on group/route |
-| Model | `app/Model/` | Extend `flight\ActiveRecord`; pass SimplePdo |
+| Model | `app/Model/` | Inject `SimplePdo`; add small methods with prepared queries |
 | Migration | `migrations/` | SQLite: `YYYYMMDDHHMMSS_description.sql`; MySQL: `…_description.mysql.sql`; then `php runway migrate` |
 | Config key | sample + ENV_MAP + Config | Literals in `config.php`; secrets in `.env` |
-| View | `app/views/` | Twig; extend `layout.twig` when HTML |
+| View | `app/views/` | PHP templates; include `layout.php` for shared page structure |
 | Command | `app/commands/` | Extend Runway `AbstractBaseCommand` |
 
 ---
@@ -110,7 +110,7 @@ Docs: https://docs.flightphp.com/en/v3/learn/dependency-injection-container
 $container = $container->addRule('*', [
     'substitutions' => [
         \flight\Engine::class => $app,
-        // Config, Twig, Session, SimplePdo as shared instances
+        // Config, Session, SimplePdo as shared instances
     ],
 ]);
 $app->registerContainerHandler(function ($class, $params) use ($container) {
@@ -169,7 +169,7 @@ Do not document phantom commands. Do not build product around `ai:init` / `ai:ge
 - Connection: `flight\database\SimplePdo` (not deprecated PdoWrapper as the public API)
 - Migrations: driver-specific files — plain `.sql` for SQLite, `.mysql.sql` for MySQL (see `migrations/AGENTS.md`)
 - Default: **SQLite** (`database.sqlite`)
-- Models: ActiveRecord only — no parallel static Model base
+- UrbanAlert models: injected SimplePdo + small prepared-query methods; `Post` is the ActiveRecord demo
 - App code **injects** `SimplePdo`; optional `Flight::db()` is for ecosystem only
 
 ---
@@ -196,7 +196,7 @@ composer check
 
 - Construct controllers with mocks — no full Flight boot required for unit tests.
 - PHPStan analyzes `app/`, `tests/`, and `public/`. Do not weaken level without an explicit project decision.
-- Trivial docs-only edits to markdown may skip tests/stan; **PHP/Twig/config code changes must not**.
+- Trivial docs-only edits to markdown may skip tests/stan; **PHP/config code changes must not**.
 
 ---
 

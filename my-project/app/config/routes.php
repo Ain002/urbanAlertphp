@@ -10,15 +10,24 @@
 
 use App\Controller\HomeController;
 use App\Controller\PostController;
+use App\Controller\RoleTestController;
+use App\Controller\SignalementController;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
 use flight\net\Router;
+use App\Controller\AuthController;
 
 $router->group('', function (Router $router) use ($config) {
     $router->get('/', [HomeController::class, 'index']);
 
     // Posts demo requires SimplePdo (PostController). Skip when DB is disabled.
     if (DatabaseFactory::isEnabled($config)) {
+        $router->get('/connexion', [AuthController::class, 'loginForm']);
+        $router->post('/connexion', [AuthController::class, 'login']);
+        $router->get('/espace-test/@role:[a-z]+', [RoleTestController::class, 'show']);
+        $router->get('/signalement/nouveau', [SignalementController::class, 'newForm']);
+        $router->post('/signalement/nouveau', [SignalementController::class, 'create']);
+
         $router->get('/posts', [PostController::class, 'index']);
         $router->get('/posts/@id:[0-9]+', [PostController::class, 'show']);
 
@@ -26,5 +35,7 @@ $router->group('', function (Router $router) use ($config) {
             $router->get('/posts', [PostController::class, 'apiIndex']);
             $router->get('/posts/@id:[0-9]+', [PostController::class, 'apiShow']);
         });
+
+   
     }
 }, [SecurityHeadersMiddleware::class]);
