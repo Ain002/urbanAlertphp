@@ -116,6 +116,61 @@
             border: 1px solid var(--border);
             border-radius: 10px;
         }
+        .problem-pagination {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            margin: 1.5rem 0;
+        }
+        .problem-pagination a,
+        .problem-pagination span {
+            padding: 0.5rem 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel);
+        }
+        .problem-pagination [aria-current="page"] {
+            color: var(--muted);
+        }
+        .problem-filters { display: grid; gap: 1rem; }
+        .problem-filters h2 { grid-column: 1 / -1; margin: 0; font-size: 1.15rem; }
+        .problem-filter-fields {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1rem;
+            grid-column: 1 / -1;
+        }
+        .problem-filter-fields label { display: grid; gap: 0.35rem; font-size: 0.9rem; }
+        .problem-filter-fields select,
+        .problem-filter-fields input {
+            width: 100%;
+            min-width: 0;
+            padding: 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #0b1018;
+            color: var(--text);
+            font: inherit;
+        }
+        .problem-filter-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            grid-column: 1 / -1;
+        }
+        .problem-filter-actions button {
+            padding: 0.5rem 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #0b1018;
+            color: var(--text);
+            font: inherit;
+            cursor: pointer;
+        }
+        @media (max-width: 640px) {
+            .problem-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
         h1 { margin-top: 0; font-size: 1.75rem; }
         .muted { color: var(--muted); font-size: 0.9rem; }
         ul.posts { list-style: none; padding: 0; margin: 0; }
@@ -166,12 +221,9 @@
 </head>
 <body>
     <header>
-        <div class="brand">FlightPHP</div>
+        <div class="brand">UrbanAlert</div>
         <nav>
-            <a href="<?= $escapeHtml($base_url) ?>">Home</a>
-            <a href="<?= $escapeHtml($base_url) ?>posts">Posts</a>
             <a href="<?= $escapeHtml($base_url) ?>problemes">Problèmes</a>
-            <a href="<?= $escapeHtml($base_url) ?>api/posts">API</a>
         </nav>
     </header>
     <main>

@@ -21,11 +21,13 @@ class ProblemeControllerTest extends TestCase
         $db = $this->createDatabase();
         $session = new Session(['test_mode' => true]);
         $session->set('probleme_comment_csrf', str_repeat('a', 64));
+        $request = new Request();
 
         $app = $this->getMockBuilder(Engine::class)
             ->disableOriginalConstructor()
-            ->addMethods(['render'])
+            ->addMethods(['render', 'request'])
             ->getMock();
+        $app->method('request')->willReturn($request);
 
         $app->expects($this->once())
             ->method('render')
@@ -47,6 +49,8 @@ class ProblemeControllerTest extends TestCase
                         && $commentaires[0]['texte'] === 'Commentaire récent'
                         && $commentaires[1]['auteur'] === 'utilisateur anonyme'
                         && $commentaires[1]['texte'] === 'Commentaire ancien'
+                        && $data['current_page'] === 1
+                        && $data['total_pages'] === 1
                         && $data['csrf_token'] === str_repeat('a', 64);
                 })
             );
@@ -55,6 +59,134 @@ class ProblemeControllerTest extends TestCase
             $app,
             $db,
             $session,
+            new Config(['app' => ['base_url' => '/']])
+        ))->index();
+    }
+
+    public function testIndexPaginatesProblemsThreeAtATime(): void
+    {
+        $db = $this->createDatabase();
+        $insertProblem = $db->prepare(
+            'INSERT INTO probleme (
+                id, commune_id, type_probleme_code, titre, latitude, longitude,
+                statut_code, date_creation, date_maj
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        for ($index = 1; $index <= 4; $index++) {
+            $insertProblem->execute([
+                'extra-problem-' . $index,
+                'private-commune-id',
+                'route',
+                'Description ' . $index,
+                -18.9,
+                47.5,
+                'signale',
+                1765140000,
+                1765140000 + $index,
+            ]);
+        }
+
+        $filterDate = date('Y-m-d', 1765140000);
+        $request = new Request();
+        $request->query->setData([
+            'page' => '2',
+            'type' => 'route',
+            'commune' => 'private-commune-id',
+            'date_min' => $filterDate,
+            'date_max' => $filterDate,
+        ]);
+        $session = new Session(['test_mode' => true]);
+        $session->set('probleme_comment_csrf', str_repeat('d', 64));
+        $app = $this->getMockBuilder(Engine::class)
+            ->disableOriginalConstructor()
+            ->addMethods(['render', 'request'])
+            ->getMock();
+        $app->method('request')->willReturn($request);
+        $app->expects($this->once())
+            ->method('render')
+            ->with(
+                'problemes/index',
+                $this->callback(static function (array $data) use ($filterDate): bool {
+                    return count($data['problemes']) === 2
+                        && $data['current_page'] === 2
+                        && $data['total_pages'] === 2
+                        && $data['problemes'][0]['form_id'] === 'extra-problem-1'
+                        && $data['problemes'][1]['form_id'] === 'private-problem-id'
+                        && $data['filters']['type'] === 'route'
+                        && $data['filters']['commune'] === 'private-commune-id'
+                        && $data['previous_page_url'] === '/problemes?type=route'
+                            . '&commune=private-commune-id&date_min=' . $filterDate
+                            . '&date_max=' . $filterDate;
+                })
+            );
+
+        (new ProblemeController(
+            $app,
+            $db,
+            $session,
+            new Config(['app' => ['base_url' => '/']])
+        ))->index();
+    }
+
+    public function testIndexFiltersByTypeCommuneAndInclusiveDateRange(): void
+    {
+        $db = $this->createDatabase();
+        $db->exec("INSERT INTO commune VALUES ('second-commune-id', 'Toamasina')");
+        $db->exec("INSERT INTO type_probleme VALUES ('eau', 'Coupure d''eau')");
+        $insertProblem = $db->prepare(
+            'INSERT INTO probleme (
+                id, commune_id, type_probleme_code, titre, latitude, longitude,
+                statut_code, date_creation, date_maj
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            ['water-in-range', 1765140000, 'Dans la période'],
+            ['water-before', 1765140000 - 86400, 'Avant la période'],
+            ['water-after', 1765140000 + 86400, 'Après la période'],
+        ] as [$id, $createdAt, $title]) {
+            $insertProblem->execute([
+                $id,
+                'second-commune-id',
+                'eau',
+                $title,
+                -18.9,
+                47.5,
+                'signale',
+                $createdAt,
+                $createdAt,
+            ]);
+        }
+
+        $filterDate = date('Y-m-d', 1765140000);
+        $request = new Request();
+        $request->query->setData([
+            'type' => 'eau',
+            'commune' => 'second-commune-id',
+            'date_min' => $filterDate,
+            'date_max' => $filterDate,
+        ]);
+        $app = $this->getMockBuilder(Engine::class)
+            ->disableOriginalConstructor()
+            ->addMethods(['render', 'request'])
+            ->getMock();
+        $app->method('request')->willReturn($request);
+        $app->expects($this->once())
+            ->method('render')
+            ->with(
+                'problemes/index',
+                $this->callback(static function (array $data): bool {
+                    return count($data['problemes']) === 1
+                        && $data['problemes'][0]['form_id'] === 'water-in-range'
+                        && $data['problemes'][0]['description'] === 'Dans la période'
+                        && $data['filters']['type'] === 'eau'
+                        && $data['filters']['commune'] === 'second-commune-id';
+                })
+            );
+
+        (new ProblemeController(
+            $app,
+            $db,
+            new Session(['test_mode' => true]),
             new Config(['app' => ['base_url' => '/']])
         ))->index();
     }
@@ -120,6 +252,7 @@ class ProblemeControllerTest extends TestCase
             'probleme_id' => 'private-problem-id',
             'csrf_token' => str_repeat('b', 64),
             'texte' => 'Nouveau commentaire',
+            'page' => '2',
         ]);
 
         $response = $this->getMockBuilder(Response::class)->getMock();
@@ -127,7 +260,7 @@ class ProblemeControllerTest extends TestCase
         $response->expects($this->once())->method('status')->with(303)->willReturnSelf();
         $response->expects($this->once())
             ->method('header')
-            ->with('Location', '/urban-alert/problemes')
+            ->with('Location', '/urban-alert/problemes?page=2')
             ->willReturnSelf();
         $response->expects($this->once())->method('send');
 
@@ -195,6 +328,18 @@ class ProblemeControllerTest extends TestCase
             'base_url' => '/',
             'csp_nonce' => 'test-nonce',
             'csrf_token' => 'test-csrf-token',
+            'current_page' => 1,
+            'total_pages' => 2,
+            'type_options' => [['code' => 'route', 'libelle' => 'Route']],
+            'commune_options' => [['id' => 'private-commune-id', 'nom' => 'Antananarivo']],
+            'filters' => [
+                'type' => '',
+                'commune' => '',
+                'date_min' => '',
+                'date_max' => '',
+            ],
+            'previous_page_url' => null,
+            'next_page_url' => '/problemes?page=2',
             'escapeHtml' => static function ($value): string {
                 return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             },
@@ -239,6 +384,13 @@ class ProblemeControllerTest extends TestCase
         $this->assertStringContainsString('data-additional-comment hidden', $html);
         $this->assertStringContainsString('name="probleme_id"', $html);
         $this->assertStringContainsString('name="csrf_token"', $html);
+        $this->assertStringContainsString('name="page" value="1"', $html);
+        $this->assertStringContainsString('name="type"', $html);
+        $this->assertStringContainsString('name="commune"', $html);
+        $this->assertStringContainsString('name="date_min"', $html);
+        $this->assertStringContainsString('name="date_max"', $html);
+        $this->assertStringContainsString('class="problem-pagination"', $html);
+        $this->assertStringContainsString('href="/problemes?page=2"', $html);
         $this->assertStringContainsString('class="problem-card-link"', $html);
         $this->assertStringContainsString('href="/problemes/private-problem-id"', $html);
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);

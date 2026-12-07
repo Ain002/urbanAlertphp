@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use DateTimeImmutable;
 use App\Utils\Config;
 use flight\database\SimplePdo;
 use flight\Engine;
@@ -11,6 +12,8 @@ use flight\Session;
 
 class ProblemeController
 {
+    private const PAGE_SIZE = 3;
+
     /** @var Engine */
     private $app;
 
@@ -42,34 +45,96 @@ class ProblemeController
             $this->session->set('probleme_comment_csrf', $csrfToken);
         }
 
+        $query = $this->app->request()->query->getData();
+        $typeOptions = $this->db->fetchAll(
+            'SELECT code, libelle FROM type_probleme ORDER BY libelle COLLATE NOCASE'
+        );
+        $communeOptions = $this->db->fetchAll(
+            'SELECT id, nom FROM commune ORDER BY nom COLLATE NOCASE'
+        );
+        $typeCodes = [];
+        foreach ($typeOptions as $option) {
+            $typeCodes[] = (string) $option['code'];
+        }
+        $communeIds = [];
+        foreach ($communeOptions as $option) {
+            $communeIds[] = (string) $option['id'];
+        }
+        $filters = $this->normalizeFilters($query, $typeCodes, $communeIds);
+        if ($filters === false) {
+            $this->app->halt(400, 'Un ou plusieurs filtres sont invalides.');
+            return;
+        }
+
+        $currentPage = $this->pageNumber($query['page'] ?? null);
+        $filterConditions = [];
+        $filterParameters = [];
+        if ($filters['type'] !== '') {
+            $filterConditions[] = 'probleme.type_probleme_code = ?';
+            $filterParameters[] = $filters['type'];
+        }
+        if ($filters['commune'] !== '') {
+            $filterConditions[] = 'probleme.commune_id = ?';
+            $filterParameters[] = $filters['commune'];
+        }
+        if ($filters['date_min'] !== '') {
+            $filterConditions[] = 'probleme.date_creation >= ?';
+            $filterParameters[] = (new DateTimeImmutable($filters['date_min']))->getTimestamp();
+        }
+        if ($filters['date_max'] !== '') {
+            $filterConditions[] = 'probleme.date_creation < ?';
+            $filterParameters[] = (new DateTimeImmutable($filters['date_max']))
+                ->modify('+1 day')
+                ->getTimestamp();
+        }
+        $filterSql = $filterConditions === [] ? '' : ' WHERE ' . implode(' AND ', $filterConditions);
+        $countRows = $this->db->fetchAll(
+            'SELECT COUNT(*) AS total FROM probleme' . $filterSql,
+            $filterParameters
+        );
+        $totalProblems = (int) $countRows[0]['total'];
+        $totalPages = max(1, (int) ceil($totalProblems / self::PAGE_SIZE));
+        $currentPage = min($currentPage, $totalPages);
+        $offset = ($currentPage - 1) * self::PAGE_SIZE;
+
         $rows = $this->db->fetchAll(
-            'SELECT type.libelle AS type_libelle,
-                    probleme.titre AS description,
-                    commune.nom AS commune,
-                    probleme.latitude,
-                    probleme.longitude,
-                    statut.libelle AS statut_libelle,
-                 probleme.date_creation,
-                 probleme.id AS probleme_id_internal,
+            'WITH problemes_page AS (
+                 SELECT type.libelle AS type_libelle,
+                        probleme.titre AS description,
+                        commune.nom AS commune,
+                        probleme.latitude,
+                        probleme.longitude,
+                        statut.libelle AS statut_libelle,
+                        probleme.date_creation,
+                        probleme.date_maj,
+                        probleme.id AS probleme_id_internal
+                   FROM probleme
+                   JOIN type_probleme AS type
+                     ON type.code = probleme.type_probleme_code
+                   JOIN commune
+                     ON commune.id = probleme.commune_id
+                   JOIN statut_probleme AS statut
+                     ON statut.code = probleme.statut_code
+                  ' . $filterSql . '
+                  ORDER BY probleme.date_maj DESC, probleme.date_creation DESC, probleme.id DESC
+                  LIMIT ? OFFSET ?
+             )
+             SELECT problemes_page.*,
                  commentaire.auteur_id,
                  auteur.nom AS auteur_nom,
                  auteur.prenom AS auteur_prenom,
                  commentaire.texte AS commentaire_texte,
                  commentaire.date_creation AS commentaire_date
-               FROM probleme
-               JOIN type_probleme AS type
-                 ON type.code = probleme.type_probleme_code
-               JOIN commune
-                 ON commune.id = probleme.commune_id
-               JOIN statut_probleme AS statut
-                 ON statut.code = probleme.statut_code
+               FROM problemes_page
                LEFT JOIN commentaire
-                 ON commentaire.probleme_id = probleme.id
+                 ON commentaire.probleme_id = problemes_page.probleme_id_internal
                 AND commentaire.visibilite = \'public\'
                LEFT JOIN compte AS auteur
                  ON auteur.id = commentaire.auteur_id
-              ORDER BY probleme.date_maj DESC, probleme.date_creation DESC,
-                       commentaire.date_creation DESC, commentaire.id DESC'
+              ORDER BY problemes_page.date_maj DESC, problemes_page.date_creation DESC,
+                       problemes_page.probleme_id_internal DESC,
+                       commentaire.date_creation DESC, commentaire.id DESC',
+            array_merge($filterParameters, [self::PAGE_SIZE, $offset])
         );
 
         $problemes = [];
@@ -108,6 +173,17 @@ class ProblemeController
         $this->app->render('problemes/index', [
             'problemes' => $problemes,
             'csrf_token' => $csrfToken,
+            'type_options' => $typeOptions,
+            'commune_options' => $communeOptions,
+            'filters' => $filters,
+            'current_page' => $currentPage,
+            'total_pages' => $totalPages,
+            'previous_page_url' => $currentPage > 1
+                ? $this->problemListUrl($currentPage - 1, $filters)
+                : null,
+            'next_page_url' => $currentPage < $totalPages
+                ? $this->problemListUrl($currentPage + 1, $filters)
+                : null,
         ]);
     }
 
@@ -204,6 +280,22 @@ class ProblemeController
             return;
         }
 
+        $typeRows = $this->db->fetchAll('SELECT code FROM type_probleme');
+        $communeRows = $this->db->fetchAll('SELECT id FROM commune');
+        $typeCodes = [];
+        foreach ($typeRows as $row) {
+            $typeCodes[] = (string) $row['code'];
+        }
+        $communeIds = [];
+        foreach ($communeRows as $row) {
+            $communeIds[] = (string) $row['id'];
+        }
+        $filters = $this->normalizeFilters($data, $typeCodes, $communeIds);
+        if ($filters === false) {
+            $this->app->halt(400, 'Un ou plusieurs filtres sont invalides.');
+            return;
+        }
+
         $statement = $this->db->prepare(
             "INSERT INTO commentaire (probleme_id, auteur_id, texte, visibilite)
              VALUES (?, NULL, ?, 'public')"
@@ -213,7 +305,130 @@ class ProblemeController
         $response = $this->app->response();
         $response->clearBody();
         $response->status(303);
-        $response->header('Location', $this->config->baseUrl() . 'problemes');
+        $response->header(
+            'Location',
+            $this->problemListUrl($this->pageNumber($data['page'] ?? null), $filters)
+        );
         $response->send();
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @param list<string> $typeCodes
+     * @param list<string> $communeIds
+     * @return array{type: string, commune: string, date_min: string, date_max: string}|false
+     */
+    private function normalizeFilters(array $input, array $typeCodes, array $communeIds)
+    {
+        $type = $this->filterOption($input['type'] ?? null, $typeCodes);
+        $commune = $this->filterOption($input['commune'] ?? null, $communeIds);
+        $dateMin = $this->filterDate($input['date_min'] ?? null);
+        $dateMax = $this->filterDate($input['date_max'] ?? null);
+
+        if (
+            $type === false
+            || $commune === false
+            || $dateMin === false
+            || $dateMax === false
+            || ($dateMin !== '' && $dateMax !== '' && $dateMin > $dateMax)
+        ) {
+            return false;
+        }
+
+        return [
+            'type' => $type,
+            'commune' => $commune,
+            'date_min' => $dateMin,
+            'date_max' => $dateMax,
+        ];
+    }
+
+    /**
+     * @param mixed $value
+     * @param list<string> $allowedValues
+     * @return string|false
+     */
+    private function filterOption($value, array $allowedValues)
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        if (!is_string($value) || !in_array($value, $allowedValues, true)) {
+            return false;
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param mixed $value
+     * @return string|false
+     */
+    private function filterDate($value)
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        if (!is_string($value) || preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) !== 1) {
+            return false;
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        $errors = DateTimeImmutable::getLastErrors();
+        if (
+            $date === false
+            || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+            || $date->format('Y-m-d') !== $value
+        ) {
+            return false;
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param array{type: string, commune: string, date_min: string, date_max: string} $filters
+     */
+    private function problemListUrl(int $page, array $filters): string
+    {
+        $parameters = [];
+        if ($filters['type'] !== '') {
+            $parameters['type'] = $filters['type'];
+        }
+        if ($filters['commune'] !== '') {
+            $parameters['commune'] = $filters['commune'];
+        }
+        if ($filters['date_min'] !== '') {
+            $parameters['date_min'] = $filters['date_min'];
+        }
+        if ($filters['date_max'] !== '') {
+            $parameters['date_max'] = $filters['date_max'];
+        }
+        if ($page > 1) {
+            $parameters['page'] = $page;
+        }
+
+        $query = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+        $url = $this->config->baseUrl() . 'problemes';
+
+        return $query === '' ? $url : $url . '?' . $query;
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private function pageNumber($value): int
+    {
+        if (!is_string($value) && !is_int($value)) {
+            return 1;
+        }
+
+        $page = filter_var($value, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        return is_int($page) ? $page : 1;
     }
 }
