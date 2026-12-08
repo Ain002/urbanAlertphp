@@ -31,6 +31,7 @@ $router->group('', function (Router $router) use ($config) {
         $router->get('/problemes/@id:[A-Za-z0-9-]+', [ProblemeController::class, 'show']);
         $router->post('/problemes/commentaires', [ProblemeController::class, 'addComment']);
         $router->post('/problemes/@id:[A-Za-z0-9-]+/statut', [ProblemeController::class, 'changeStatus']);
+        $router->post('/problemes/@id:[A-Za-z0-9-]+/interventions', [ProblemeController::class, 'assignIntervention']);
 
         $router->get('/connexion', [AuthController::class, 'loginForm']);
         $router->post('/connexion', [AuthController::class, 'login']);
