@@ -1,3 +1,5 @@
+UrbanAlert-Demo-2026!
+
 # Flight PHP Skeleton
 
 Official starter for [Flight PHP](https://docs.flightphp.com) — a fast, simple, extensible micro-framework.
@@ -56,6 +58,16 @@ php runway migrate
 # → http://localhost:8000/api/posts
 ```
 
+### Administration des comptes UrbanAlert
+
+Après l’initialisation du schéma UrbanAlert (`migrations/01.sql`), exécutez
+`php runway migrate` pour créer le référentiel des rôles et relier les comptes
+existants à celui-ci. Un administrateur connecté peut ensuite ouvrir
+`/admin/comptes` pour rechercher et paginer les comptes, en créer, ou modifier
+leur rôle, leur état et leur mot de passe. Un mot de passe laissé vide reste
+inchangé ; l’administrateur ne peut pas désactiver son propre compte ni changer
+son propre rôle.
+
 ### Docker
 
 ```bash
@@ -88,7 +100,7 @@ project-root/
 │   ├── Middleware/       # App\Middleware\* + AGENTS.md
 │   ├── Model/            # App\Model\* + AGENTS.md
 │   ├── commands/         # Runway CLI + AGENTS.md
-│   ├── views/            # Twig + AGENTS.md
+│   ├── views/            # PHP templates + AGENTS.md
 │   ├── cache/
 │   └── log/
 ├── migrations/           # SQL + AGENTS.md
@@ -105,7 +117,7 @@ You do not need an AI tool. The loop is:
 
 1. **Route** — add a line in `app/config/routes.php`
 2. **Controller** — class under `app/Controller/` with constructor injection
-3. **View or JSON** — Twig under `app/views/`, or `$this->app->json(...)`
+3. **View or JSON** — PHP templates under `app/views/`, or `$this->app->json(...)`
 4. **Database (optional)** — migration in `migrations/`, model under `app/Model/`, inject `SimplePdo`
 
 ### Minimal controller
@@ -180,7 +192,7 @@ Only rely on commands that actually appear in `php runway --help` for your insta
 |---------|--------|------------------|
 | Framework | [flightphp/core](https://docs.flightphp.com) (`Engine`, `SimplePdo`) | Long-term Flight APIs |
 | DI | [Dice](https://docs.flightphp.com/en/v3/learn/dependency-injection-container) + Engine substitutions | Testable controllers; official DI pattern |
-| Views | [Twig](https://twig.symfony.com/) | Wide ecosystem; `$app->render()` is mapped to Twig |
+| Views | Flight PHP `View` | `$app->render()` loads escaped PHP templates from `app/views/` |
 | Models | [ActiveRecord](https://docs.flightphp.com/awesome-plugins/active-record) | One model story |
 | DB connection | [`SimplePdo`](https://docs.flightphp.com/en/v3/learn/simple-pdo) | Preferred over deprecated PdoWrapper |
 | Sessions | [flightphp/session](https://docs.flightphp.com/awesome-plugins/session) | Injectable; avoid raw `$_SESSION` |
@@ -201,7 +213,7 @@ Docs teach the **framework**. The skeleton fixes an **application shape** so cop
 | App handle | `Flight::…` static facade | Inject `flight\Engine $app` in controllers/middleware; bootstrap may still call `Flight::app()` |
 | Controllers | Various namespaces / ad hoc classes | `App\Controller\…` → `app/Controller/` |
 | Routing file | Inline in index or mixed | All HTTP routes in `app/config/routes.php` |
-| Views | Built-in PHP views, Latte examples, etc. | **Twig only** under `app/views/`; `$app->render('name', $data)` |
+| Views | Built-in PHP views, Latte examples, etc. | **PHP views** under `app/views/`; `$app->render('name', $data)` |
 | Database helper | Older **PdoWrapper** examples still around | **`SimplePdo`** (PdoWrapper is deprecated as of core 3.18) |
 | Models | Raw SQL, or ActiveRecord in plugin docs | ActiveRecord under `App\Model\`; connection is SimplePdo |
 | Config | Arrays, env snippets, register() | Literal `config.php` + `.env` overlay; inject `App\Utils\Config` |
@@ -213,7 +225,7 @@ Docs teach the **framework**. The skeleton fixes an **application shape** so cop
 1. Learn the API from docs (`request()`, `json()`, `route` patterns, middleware `before`, ActiveRecord methods, SimplePdo helpers).
 2. Place new code in this tree (`Controller`, `Middleware`, `Model`, `views`, `routes.php`, `services.php`).
 3. Prefer constructor injection over new static `Flight::` calls inside app classes.
-4. If a doc example uses `Flight::db()` or `Flight::render()`, the equivalent here is usually injected `SimplePdo` / `$this->app->render()` (render is already mapped to Twig).
+4. If a doc example uses `Flight::db()` or `Flight::render()`, the equivalent here is usually injected `SimplePdo` / `$this->app->render()` (render is mapped to PHP views).
 
 **Where docs and skeleton already agree**
 
@@ -221,7 +233,7 @@ Flight’s own [unit testing guide](https://docs.flightphp.com/en/v3/guides/unit
 
 **Docs site updates**
 
-Install / structure pages on docs.flightphp.com should stay in sync with this README (especially `App\` namespaces and Twig/SimplePdo defaults) whenever the skeleton ships a breaking layout change. Until then, **this README is the source of truth for create-project layout**.
+Install / structure pages on docs.flightphp.com should stay in sync with this README (especially `App\` namespaces and PHP views/SimplePdo defaults) whenever the skeleton ships a breaking layout change. Until then, **this README is the source of truth for create-project layout**.
 
 ---
 
@@ -234,7 +246,7 @@ This repo standardizes on the open **`AGENTS.md`** convention only (no separate 
 | File | Role |
 |------|------|
 | **[AGENTS.md](AGENTS.md)** | Root rules + **routing table** to scoped files |
-| **`app/**/AGENTS.md`**, **`migrations/AGENTS.md`**, **`tests/AGENTS.md`** | Light, area-specific tips (controllers, Twig, Runway, …) loaded when working in that tree |
+| **`app/**/AGENTS.md`**, **`migrations/AGENTS.md`**, **`tests/AGENTS.md`** | Light, area-specific tips (controllers, PHP views, Runway, …) loaded when working in that tree |
 | **[SECURITY.md](SECURITY.md)** | Secrets, headers, XSS/SQL, reporting — keep security deliberate and separate |
 
 If you use an AI assistant:
@@ -253,7 +265,7 @@ Hand-written and AI-generated code should look the same: one controller style, o
 
 1. Add a route in `app/config/routes.php`
 2. Add `app/Controller/YourController.php` (constructor injection)
-3. Add a Twig template under `app/views/` **or** return JSON from the controller
+3. Add a PHP template under `app/views/` **or** return JSON from the controller
 4. For DB: SQL file in `migrations/` (`.sql` for SQLite, `.mysql.sql` for MySQL), `php runway migrate`, model in `app/Model/`, inject `SimplePdo`
 5. After code changes: add/update tests, then run `composer check` (PHPUnit + PHPStan level 8)
 

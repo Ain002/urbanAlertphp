@@ -1,0 +1,96 @@
+<?php
+
+/**
+ * @var array{
+ *     type_libelle: string,
+ *     description: string|null,
+ *     commune: string,
+ *     latitude: float,
+ *     longitude: float,
+ *     statut_libelle: string,
+ *     date_creation: int,
+ *     nom_personne?: string|null,
+ *     contact?: string|null
+ * } $probleme
+ */
+/** @var string $map_url */
+/** @var string $base_url */
+/** @var callable(mixed): string $escapeHtml */
+$photo_url = $photo_url ?? null;
+$problem_id = $problem_id ?? '';
+$csrf_token = $csrf_token ?? '';
+$can_change_status = $can_change_status ?? false;
+$status_options = $status_options ?? [];
+
+$pageTitle = 'Détail du problème — UrbanAlert';
+ob_start();
+?>
+<nav class="detail-toolbar" aria-label="Navigation du détail du problème">
+    <a class="detail-back-button" href="<?= $escapeHtml($base_url) ?>problemes">
+        ← Retour à la liste des problèmes
+    </a>
+</nav>
+
+<article class="card">
+    <?php if (is_string($photo_url)): ?>
+        <img class="problem-photo" src="<?= $escapeHtml($photo_url) ?>" alt="Photo jointe au signalement" loading="lazy">
+    <?php endif; ?>
+    <iframe
+        class="problem-map"
+        src="<?= $escapeHtml($map_url) ?>"
+        title="Carte OpenStreetMap montrant la position du problème"
+        loading="lazy"
+        referrerpolicy="no-referrer"
+        allowfullscreen
+    ></iframe>
+
+    <div class="problem-heading">
+        <h1><?= $escapeHtml($probleme['type_libelle']) ?></h1>
+        <span class="problem-status-badge"><?= $escapeHtml($probleme['statut_libelle']) ?></span>
+    </div>
+
+    <p><?= $escapeHtml($probleme['description'] ?? 'Aucune description disponible.') ?></p>
+    <?php if (!empty($probleme['nom_personne'])): ?>
+        <p>Signalé par : <?= $escapeHtml($probleme['nom_personne']) ?></p>
+    <?php endif; ?>
+    <?php if (!empty($probleme['contact'])): ?>
+        <p>Contact : <?= $escapeHtml($probleme['contact']) ?></p>
+    <?php endif; ?>
+
+    <dl class="problem-details">
+        <div>
+            <dt>Commune</dt>
+            <dd><?= $escapeHtml($probleme['commune']) ?></dd>
+        </div>
+        <div>
+            <dt>Latitude</dt>
+            <dd><?= $escapeHtml($probleme['latitude']) ?></dd>
+        </div>
+        <div>
+            <dt>Longitude</dt>
+            <dd><?= $escapeHtml($probleme['longitude']) ?></dd>
+        </div>
+        <div>
+            <dt>Signalé le</dt>
+            <dd><?= $escapeHtml(date('d/m/Y à H:i', $probleme['date_creation'])) ?></dd>
+        </div>
+    </dl>
+    <p><a href="<?= $escapeHtml($base_url . 'problemes/' . rawurlencode($problem_id) . '/commentaires') ?>">Voir tous les commentaires</a></p>
+    <?php if ($can_change_status): ?>
+        <form method="post" action="<?= $escapeHtml($base_url . 'problemes/' . rawurlencode($problem_id) . '/statut') ?>">
+            <input type="hidden" name="csrf_token" value="<?= $escapeHtml($csrf_token) ?>">
+            <label for="problem-status">Mettre à jour le statut</label>
+            <select id="problem-status" name="statut_code" required>
+                <?php foreach ($status_options as $status): ?>
+                    <option value="<?= $escapeHtml($status['code']) ?>"><?= $escapeHtml($status['libelle']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <label for="status-reason">Motif (obligatoire pour « bloqué »)</label>
+            <textarea id="status-reason" name="motif" maxlength="1000"></textarea>
+            <button type="submit">Enregistrer le statut</button>
+        </form>
+    <?php endif; ?>
+</article>
+<?php
+$content = (string) ob_get_clean();
+require dirname(__DIR__) . '/layout.php';

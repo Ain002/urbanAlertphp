@@ -4,7 +4,7 @@
  * Services + Dice DI wiring.
  *
  * Bootstrap (web) provides:
- *   @var \flight\Engine<object> $app
+ *   @var \flight\Engine $app
  *   @var \App\Utils\Config      $config
  *   @var string                 $projectRoot
  *   @var string                 $ds
@@ -21,9 +21,8 @@ use flight\database\SimplePdo;
 use flight\debug\tracy\TracyExtensionLoader;
 use flight\Engine;
 use flight\Session;
+use flight\template\View;
 use Tracy\Debugger;
-use Twig\Environment;
-use Twig\Loader\FilesystemLoader;
 
 // Runway loads config.php then services.php for config:get/set. No Engine yet.
 if (!isset($app) || !($app instanceof Engine) || !($config instanceof Config)) {
@@ -63,33 +62,25 @@ if (DatabaseFactory::isEnabled($config)) {
 }
 
 // ---------------------------------------------------------------------------
-// Twig
+// PHP views
 // ---------------------------------------------------------------------------
 $viewsPath = $projectRoot . $ds . 'app' . $ds . 'views';
-$twigCache = $projectRoot . $ds . 'app' . $ds . 'cache' . $ds . 'twig';
-if (!is_dir($twigCache)) {
-    mkdir($twigCache, 0775, true);
-}
+$view = new View($viewsPath);
 
-$loader = new FilesystemLoader($viewsPath);
-$twig = new Environment($loader, [
-    'cache' => $config->isDebug() ? false : $twigCache,
-    'debug' => $config->isDebug(),
-    'auto_reload' => $config->isDebug(),
-]);
-
-$twig->addGlobal('csp_nonce', $nonce);
-$twig->addGlobal('app_env', $config->env());
-// Always trailing slash so {{ base_url }}posts joins correctly under subpaths
-$twig->addGlobal('base_url', $config->baseUrl());
-
-// Map Flight render → Twig (single documented view path)
-$app->map('render', function (string $template, array $data = []) use ($app, $twig) {
-    // Allow "welcome" or "welcome.twig"
-    if (substr($template, -5) !== '.twig') {
-        $template .= '.twig';
+// Map Flight render to PHP views. Controllers pass data; views escape output.
+$app->map('render', function (string $template, array $data = []) use ($app, $view, $config, $nonce) {
+    if (substr($template, -4) !== '.php') {
+        $template .= '.php';
     }
-    $app->response()->write($twig->render($template, $data));
+
+    $data['base_url'] = $config->baseUrl();
+    $data['app_env'] = $config->env();
+    $data['csp_nonce'] = $nonce;
+    $data['escapeHtml'] = static function ($value): string {
+        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    };
+
+    $app->response()->write($view->fetch($template, $data));
 });
 
 // ---------------------------------------------------------------------------
@@ -118,7 +109,6 @@ $container = new Dice();
 $substitutions = [
     Engine::class => $app,
     Config::class => $config,
-    Environment::class => $twig,
     Session::class => $session,
 ];
 
@@ -132,7 +122,6 @@ $container = $container->addRule('*', [
 
 // Shared rules for classes resolved by name (belt + suspenders)
 $container = $container->addRule(Config::class, ['shared' => true]);
-$container = $container->addRule(Environment::class, ['shared' => true]);
 $container = $container->addRule(Session::class, ['shared' => true]);
 if ($db instanceof SimplePdo) {
     $container = $container->addRule(SimplePdo::class, ['shared' => true]);

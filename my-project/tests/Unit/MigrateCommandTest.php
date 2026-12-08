@@ -154,6 +154,162 @@ class MigrateCommandTest extends TestCase
         $this->assertStringContainsString('🚀', $statements[1]);
     }
 
+    public function testSqliteForeignKeyMigrationRebuildPreservesDependentRows(): void
+    {
+        $db = new SimplePdo('sqlite::memory:');
+        $db->exec('PRAGMA foreign_keys = ON');
+        $db->exec('CREATE TABLE commune (id TEXT PRIMARY KEY)');
+        $db->exec(
+            "CREATE TABLE compte (
+                id TEXT NOT NULL PRIMARY KEY,
+                utilisateur TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                mdp_hash TEXT NOT NULL,
+                nom TEXT NOT NULL,
+                prenom TEXT,
+                email TEXT UNIQUE COLLATE NOCASE,
+                telephone TEXT,
+                role TEXT NOT NULL
+                    CHECK (role IN ('citoyen','consultant','gestionnaire','administrateur','prestataire')),
+                commune_id TEXT REFERENCES commune (id) ON DELETE RESTRICT,
+                actif INTEGER NOT NULL DEFAULT 1 CHECK (actif IN (0,1)),
+                date_creation INTEGER NOT NULL DEFAULT 0,
+                date_derniere_connexion INTEGER,
+                CHECK (role NOT IN ('gestionnaire','administrateur') OR commune_id IS NOT NULL)
+            )"
+        );
+        $db->exec(
+            'CREATE TABLE signalement (
+                id TEXT PRIMARY KEY,
+                auteur_id TEXT REFERENCES compte (id) ON DELETE SET NULL
+            )'
+        );
+        $db->exec("INSERT INTO commune (id) VALUES ('commune-1')");
+        $db->exec(
+            "INSERT INTO compte (id, utilisateur, mdp_hash, nom, role, commune_id)
+             VALUES ('compte-1', 'aicha', 'hash', 'Aïcha', 'citoyen', 'commune-1')"
+        );
+        $db->exec("INSERT INTO signalement (id, auteur_id) VALUES ('signalement-1', 'compte-1')");
+        $db->exec(
+            'CREATE TABLE _migrations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                applied_at TEXT NOT NULL
+            )'
+        );
+
+        $migrationPath = dirname(__DIR__, 2)
+            . '/migrations/20261208095000_add_role_lookup_to_accounts.sql';
+        $sql = file_get_contents($migrationPath);
+        $this->assertNotFalse($sql);
+
+        $command = new MigrateCommand([]);
+        $method = new \ReflectionMethod(MigrateCommand::class, 'applyMigration');
+        $method->setAccessible(true);
+        $method->invoke($command, $db, basename($migrationPath), $sql);
+
+        $account = $db->fetchRow('SELECT role FROM compte WHERE id = ?', ['compte-1']);
+        $dependentRow = $db->fetchRow('SELECT auteur_id FROM signalement WHERE id = ?', ['signalement-1']);
+        $this->assertNotNull($account);
+        $this->assertSame('citoyen', $account['role']);
+        $this->assertNotNull($dependentRow);
+        $this->assertSame('compte-1', $dependentRow['auteur_id']);
+        $this->assertSame([], $db->fetchAll('PRAGMA foreign_key_check'));
+        $foreignKeysSetting = $db->fetchAll('PRAGMA foreign_keys');
+        $this->assertSame(1, (int) $foreignKeysSetting[0]['foreign_keys']);
+        $this->assertSame(
+            'roles',
+            $db->fetchField('SELECT "table" FROM pragma_foreign_key_list("compte") WHERE "table" = ?', ['roles'])
+        );
+    }
+
+    public function testRoleMigrationPreservesFullUrbanAlertSchemaAndDemoAccounts(): void
+    {
+        $db = new SimplePdo('sqlite::memory:');
+        $db->exec('PRAGMA foreign_keys = ON');
+        $command = new MigrateCommand([]);
+        $splitSql = new \ReflectionMethod(MigrateCommand::class, 'splitSql');
+        $splitSql->setAccessible(true);
+
+        foreach (['01.sql', 'seed_demo01.sql'] as $schemaFile) {
+            $path = dirname(__DIR__, 2) . '/migrations/' . $schemaFile;
+            $sql = file_get_contents($path);
+            $this->assertNotFalse($sql);
+            foreach ($splitSql->invoke($command, $sql) as $statement) {
+                $db->exec($statement);
+            }
+        }
+
+        $db->exec(
+            'CREATE TABLE _migrations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                applied_at TEXT NOT NULL
+            )'
+        );
+        $migrationPath = dirname(__DIR__, 2)
+            . '/migrations/20261208095000_add_role_lookup_to_accounts.sql';
+        $migrationSql = file_get_contents($migrationPath);
+        $this->assertNotFalse($migrationSql);
+
+        $applyMigration = new \ReflectionMethod(MigrateCommand::class, 'applyMigration');
+        $applyMigration->setAccessible(true);
+        $applyMigration->invoke($command, $db, basename($migrationPath), $migrationSql);
+
+        $account = $db->fetchRow(
+            'SELECT c.role, r.libelle
+             FROM compte c JOIN roles r ON r.id = c.role
+             WHERE c.id = ?',
+            ['demo-compte-administrateur']
+        );
+        $this->assertNotNull($account);
+        $this->assertSame('administrateur', $account['role']);
+        $this->assertSame('Administrateur', $account['libelle']);
+        $this->assertSame(1, (int) $db->fetchField('SELECT COUNT(*) FROM signalement'));
+        $this->assertSame([], $db->fetchAll('PRAGMA foreign_key_check'));
+        $this->assertSame(1, (int) $db->fetchAll('PRAGMA foreign_keys')[0]['foreign_keys']);
+        $this->assertSame(0, (int) $db->fetchAll('PRAGMA legacy_alter_table')[0]['legacy_alter_table']);
+    }
+
+    public function testFailedSqliteRebuildMigrationRollsBackAndRestoresPragmas(): void
+    {
+        $db = new SimplePdo('sqlite::memory:');
+        $db->exec('PRAGMA foreign_keys = ON');
+        $db->exec(
+            'CREATE TABLE _migrations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                applied_at TEXT NOT NULL
+            )'
+        );
+
+        $command = new MigrateCommand([]);
+        $method = new \ReflectionMethod(MigrateCommand::class, 'applyMigration');
+        $method->setAccessible(true);
+
+        $failure = null;
+        try {
+            $method->invoke(
+                $command,
+                $db,
+                'failing.sql',
+                "-- sqlite-table-rebuild\nCREATE TABLE transient (id INTEGER PRIMARY KEY);\nINVALID SQL;\n"
+            );
+        } catch (\Throwable $exception) {
+            $failure = $exception;
+        }
+
+        $this->assertInstanceOf(\PDOException::class, $failure);
+        if (!$failure instanceof \PDOException) {
+            return;
+        }
+        $this->assertStringContainsString('syntax error', $failure->getMessage());
+
+        $this->assertNull($db->fetchRow("SELECT name FROM sqlite_master WHERE name = 'transient'"));
+        $this->assertSame(0, (int) $db->fetchField('SELECT COUNT(*) FROM _migrations'));
+        $this->assertSame(1, (int) $db->fetchAll('PRAGMA foreign_keys')[0]['foreign_keys']);
+        $this->assertSame(0, (int) $db->fetchAll('PRAGMA legacy_alter_table')[0]['legacy_alter_table']);
+    }
+
     /**
      * @return array<int,string>
      */

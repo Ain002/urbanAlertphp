@@ -14,14 +14,14 @@ use flight\Engine;
  */
 class HomeController
 {
-    /** @var Engine<object> */
+    /** @var Engine */
     private $app;
 
     /** @var Config */
     private $config;
 
     /**
-     * @param Engine<object> $app
+     * @param Engine $app
      */
     public function __construct(Engine $app, Config $config)
     {
@@ -31,10 +31,10 @@ class HomeController
 
     public function index(): void
     {
-        $this->app->render('welcome', [
-            'message' => 'You are gonna do great things!',
-            'env' => $this->config->env(),
-            'debug' => $this->config->isDebug(),
-        ]);
+        $response = $this->app->response();
+        $response->clearBody();
+        $response->status(302);
+        $response->header('Location', $this->config->baseUrl() . 'problemes');
+        $response->send();
     }
 }

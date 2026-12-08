@@ -12,11 +12,11 @@ use Tracy\Debugger;
  */
 class SecurityHeadersMiddleware
 {
-    /** @var Engine<object> */
+    /** @var Engine */
     private $app;
 
     /**
-     * @param Engine<object> $app
+     * @param Engine $app
      */
     public function __construct(Engine $app)
     {
@@ -39,7 +39,8 @@ class SecurityHeadersMiddleware
         $csp = "default-src 'self'; "
             . "script-src 'self' 'nonce-{$nonce}' 'strict-dynamic'; "
             . "style-src {$styleSrc}; "
-            . "img-src 'self' data:;";
+            . "img-src 'self' data:; "
+            . "frame-src 'self' https://www.openstreetmap.org;";
 
         $response = $this->app->response();
         $response->header('X-Frame-Options', 'SAMEORIGIN');
@@ -51,6 +52,6 @@ class SecurityHeadersMiddleware
             'Strict-Transport-Security',
             'max-age=31536000; includeSubDomains; preload'
         );
-        $response->header('Permissions-Policy', 'geolocation=()');
+        $response->header('Permissions-Policy', 'geolocation=(self)');
     }
 }

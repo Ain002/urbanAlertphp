@@ -208,16 +208,26 @@ class MigrateCommand extends AbstractBaseCommand
     {
         $driver = $db->getAttribute(\PDO::ATTR_DRIVER_NAME);
         $useTransaction = in_array($driver, ['sqlite', 'mysql', 'pgsql'], true);
-
-        if ($useTransaction) {
-            $db->beginTransaction();
-        }
+        $rebuildSqliteTable = $driver === 'sqlite'
+            && strpos($sql, '-- sqlite-table-rebuild') !== false;
 
         try {
+            if ($rebuildSqliteTable) {
+                $db->exec('PRAGMA foreign_keys = OFF');
+                $db->exec('PRAGMA legacy_alter_table = ON');
+            }
+            if ($useTransaction) {
+                $db->beginTransaction();
+            }
+
             // Split on semicolons at end of lines for multi-statement files
             $statements = $this->splitSql($sql);
             foreach ($statements as $statement) {
                 $db->exec($statement);
+            }
+
+            if ($rebuildSqliteTable && $db->fetchAll('PRAGMA foreign_key_check') !== []) {
+                throw new PDOException('SQLite migration left foreign key violations.');
             }
 
             $stmt = $db->prepare(
@@ -233,6 +243,11 @@ class MigrateCommand extends AbstractBaseCommand
                 $db->rollBack();
             }
             throw $e;
+        } finally {
+            if ($rebuildSqliteTable) {
+                $db->exec('PRAGMA legacy_alter_table = OFF');
+                $db->exec('PRAGMA foreign_keys = ON');
+            }
         }
     }
 

@@ -1,33 +1,24 @@
-# AGENTS — Views (Twig)
+# AGENTS — PHP views
 
-Read root [AGENTS.md](../../AGENTS.md) first. Security: [SECURITY.md](../../SECURITY.md).
+Read root [AGENTS.md](../../AGENTS.md) first. Security rules live in [SECURITY.md](../../SECURITY.md).
 
 ## Purpose
 
-HTML (and fragments) only. **Twig** under `app/views/`. No PHP view files for new UI.
+HTML pages and fragments use PHP templates under `app/views/`.
 
-## Nuances (easy to get wrong)
+## Rules
 
-1. **Engine:** Twig is registered in `services.php`. Controllers call `$app->render('name', $data)` which maps to Twig (`.twig` optional in the name).
-2. **Layout:** extend `layout.twig` for full pages:
-
-   ```twig
-   {% extends 'layout.twig' %}
-   {% block title %}…{% endblock %}
-   {% block body %}…{% endblock %}
-   ```
-
-3. **Globals available:** `csp_nonce`, `app_env`, `base_url` (from services). Prefer these over hardcoding hosts.
-4. **Escaping:** Twig escapes by default. **Do not** use `|raw` unless content is trusted and you accept XSS risk (see SECURITY.md).
-5. **No business logic:** no DB calls, no `$_ENV`, no Flight facades in templates. Pass data from the controller.
-6. **Links:** `{{ base_url }}posts` — Twig global is always normalized with a trailing slash (`Config::baseUrl()`), so `/` or `/myapp` both join correctly.
-7. **CSP:** if you add inline `<script>` or `<style>`, attach `nonce="{{ csp_nonce }}"` and keep `SecurityHeadersMiddleware` in mind.
-8. **Cache:** production uses `app/cache/twig`; debug disables cache. Do not commit compiled cache artifacts.
-9. **Partials:** use `{% include %}` / `{% embed %}`; keep names clear (`posts/_row.twig`).
-10. **JSON APIs** do not use Twig — controllers return `$app->json(...)`.
+1. Controllers call `$this->app->render('name', $data)`. The render map appends `.php` and loads views through `flight\template\View`.
+2. Escape every dynamic value with `htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')` before output.
+3. Use the supplied `csp_nonce` on inline `<script>` and `<style>` elements. Prefer external assets where possible.
+4. Keep SQL and business logic in controllers or models; views only format supplied data.
+5. Use `$base_url` for links and form actions so subpath deployments work.
+6. Reuse `layout.php` for pages that share the main site layout.
+7. Keep templates inside `app/views/`; `flight.views.restrict_to_path` prevents path traversal.
 
 ## Do not
 
-- Add Latte, Blade, or raw PHP templates as a second system.
-- Put secrets or env dumps in templates for “debugging” on shared environments.
-- Disable autoescape globally.
+- Add Twig templates or a second template engine.
+- Output dynamic values without escaping them.
+- Put database access, secrets, or authentication decisions in views.
+- Disable output escaping by emitting untrusted HTML.
