@@ -10,7 +10,7 @@
  *     longitude: float,
  *     statut_libelle: string,
  *     date_creation: int,
- *     commentaires: array<int, array{auteur: string, date_creation: int, texte: string}>
+ *     commentaires_count: int
  * }> $problemes
  */
 /**
@@ -21,7 +21,6 @@
  */
 /** @var callable(mixed): string $escapeHtml */
 /** @var string $csp_nonce */
-/** @var string $csrf_token */
 /** @var string $base_url */
 /** @var int $current_page */
 /** @var int $total_pages */
@@ -29,7 +28,6 @@
 /** @var string|null $next_page_url */
 
 $pageTitle = 'Problèmes — UrbanAlert';
-$visibleCommentCount = 3;
 ob_start();
 ?>
 <h1>Problèmes signalés</h1>
@@ -119,46 +117,12 @@ ob_start();
                     Signalé le <?= $escapeHtml(date('d/m/Y à H:i', $probleme['date_creation'])) ?>
                 </p>
             </a>
-            <button class="comment-toggle" type="button" aria-expanded="false" data-comment-toggle>
-                Commentaires (<?= count($probleme['commentaires']) ?>)
-            </button>
-            <a href="<?= $escapeHtml($base_url . 'problemes/' . rawurlencode($probleme['form_id']) . '/commentaires') ?>">Ouvrir la page des commentaires</a>
-            <section class="comment-list" hidden>
-                <form class="comment-form" method="post" action="<?= $escapeHtml($base_url) ?>problemes/commentaires">
-                    <input type="hidden" name="probleme_id" value="<?= $escapeHtml($probleme['form_id']) ?>">
-                    <input type="hidden" name="csrf_token" value="<?= $escapeHtml($csrf_token) ?>">
-                    <input type="hidden" name="page" value="<?= $escapeHtml($current_page) ?>">
-                    <input type="hidden" name="type" value="<?= $escapeHtml($filters['type']) ?>">
-                    <input type="hidden" name="commune" value="<?= $escapeHtml($filters['commune']) ?>">
-                    <input type="hidden" name="statut" value="<?= $escapeHtml($filters['statut']) ?>">
-                    <input type="hidden" name="date_min" value="<?= $escapeHtml($filters['date_min']) ?>">
-                    <input type="hidden" name="date_max" value="<?= $escapeHtml($filters['date_max']) ?>">
-                    <label>
-                        Ajouter un commentaire
-                        <textarea name="texte" rows="3" maxlength="2000" required></textarea>
-                    </label>
-                    <button type="submit">Publier</button>
-                </form>
-                <?php if ($probleme['commentaires'] === []): ?>
-                    <p class="muted">Aucun commentaire public.</p>
-                <?php else: ?>
-                    <?php foreach ($probleme['commentaires'] as $commentIndex => $commentaire): ?>
-                        <article
-                            class="comment-item"
-                            <?php if ($commentIndex >= $visibleCommentCount): ?>data-additional-comment hidden<?php endif; ?>
-                        >
-                            <h3>
-                                <?= $escapeHtml($commentaire['auteur']) ?>
-                                · <?= $escapeHtml(date('d/m/Y à H:i', $commentaire['date_creation'])) ?>
-                            </h3>
-                            <p><?= $escapeHtml($commentaire['texte']) ?></p>
-                        </article>
-                    <?php endforeach; ?>
-                    <?php if (count($probleme['commentaires']) > $visibleCommentCount): ?>
-                        <button class="comment-more" type="button" data-comment-more>Voir plus</button>
-                    <?php endif; ?>
-                <?php endif; ?>
-            </section>
+            <a
+                class="comment-page-link"
+                href="<?= $escapeHtml($base_url . 'problemes/' . rawurlencode($probleme['form_id']) . '/commentaires') ?>"
+            >
+                Commentaires (<?= $escapeHtml($probleme['commentaires_count']) ?>)
+            </a>
         </article>
     <?php endforeach; ?>
 <?php endif; ?>
@@ -179,43 +143,6 @@ ob_start();
         <?php endif; ?>
     </nav>
 <?php endif; ?>
-<script nonce="<?= $escapeHtml($csp_nonce) ?>">
-document.addEventListener('click', function (event) {
-    if (!(event.target instanceof Element)) {
-        return;
-    }
-
-    const moreToggle = event.target.closest('[data-comment-more]');
-    if (moreToggle instanceof HTMLButtonElement) {
-        const section = moreToggle.closest('.comment-list');
-        if (!(section instanceof HTMLElement)) {
-            return;
-        }
-
-        section.querySelectorAll('[data-additional-comment]').forEach(function (comment) {
-            if (comment instanceof HTMLElement) {
-                comment.hidden = false;
-            }
-        });
-        moreToggle.hidden = true;
-        return;
-    }
-
-    const toggle = event.target.closest('[data-comment-toggle]');
-    if (!(toggle instanceof HTMLButtonElement)) {
-        return;
-    }
-
-    const comments = toggle.nextElementSibling;
-    if (!(comments instanceof HTMLElement)) {
-        return;
-    }
-
-    const expanded = toggle.getAttribute('aria-expanded') === 'true';
-    toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
-    comments.hidden = expanded;
-});
-</script>
 <?php
 $content = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout.php';
