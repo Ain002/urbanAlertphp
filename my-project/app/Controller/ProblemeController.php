@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Intervention;
 use DateTimeImmutable;
 use App\Utils\Config;
 use flight\database\SimplePdo;
@@ -195,7 +196,8 @@ class ProblemeController
                     probleme.longitude,
                     statut.libelle AS statut_libelle,
                     probleme.statut_code,
-                    probleme.date_creation
+                    probleme.date_creation,
+                    probleme.commune_id AS commune_id
                FROM probleme
                JOIN type_probleme AS type
                  ON type.code = probleme.type_probleme_code
@@ -221,6 +223,38 @@ class ProblemeController
         }
 
         $row = $rows[0];
+        $canManageProblem = $this->canManageProblem((string) $id);
+        $consultants = [];
+        $interventions = [];
+
+        if ($canManageProblem) {
+            $consultants = $this->db->fetchAll(
+                'SELECT DISTINCT compte.id, compte.utilisateur, compte.nom,
+                        specialite.code AS specialite_code,
+                        specialite.libelle AS specialite_libelle
+                   FROM compte
+                   JOIN consultant_commune ON consultant_commune.compte_id = compte.id
+                   JOIN consultant_specialite ON consultant_specialite.compte_id = compte.id
+                   JOIN specialite ON specialite.code = consultant_specialite.specialite_code
+                  WHERE compte.role = ? AND compte.actif = 1
+                    AND consultant_commune.commune_id = ?
+                  ORDER BY compte.nom, specialite.libelle',
+                ['consultant', (string) $row['commune_id']]
+            );
+
+            $interventions = $this->db->fetchAll(
+                'SELECT intervention.description_besoin, intervention.statut,
+                        specialite.libelle AS specialite_libelle,
+                        compte.nom AS consultant_nom
+                   FROM intervention
+                   JOIN specialite ON specialite.code = intervention.specialite_code
+                   JOIN compte ON compte.id = intervention.consultant_id
+                  WHERE intervention.probleme_id = ?
+                  ORDER BY intervention.date_demande DESC',
+                [(string) $id]
+            );
+        }
+
         $latitude = (float) $row['latitude'];
         $longitude = (float) $row['longitude'];
         $latitudeText = number_format($latitude, 6, '.', '');
@@ -257,7 +291,9 @@ class ProblemeController
             'status_options' => $this->db->fetchAll(
                 'SELECT code, libelle FROM statut_probleme ORDER BY ordre'
             ),
-            'can_change_status' => $this->canManageProblem((string) $id),
+            'can_change_status' => $canManageProblem,
+            'consultants' => $consultants,
+            'interventions' => $interventions,
             'auth_user' => $this->session->get('auth_user'),
             'logout_csrf' => $this->logoutToken(),
         ]);
@@ -395,6 +431,68 @@ class ProblemeController
              VALUES (?, ?, ?, ?)',
             [(string) $id, $status, (string) $user['id'], $reason !== '' ? $reason : null]
         );
+        $this->app->redirect('/problemes/' . rawurlencode((string) $id));
+    }
+
+    /** @param string|int $id */
+    public function assignIntervention($id): void
+    {
+        $user = $this->session->get('auth_user');
+        if (!is_array($user) || ($user['role'] ?? null) !== 'gestionnaire' || !isset($user['id'], $user['commune_id'])) {
+            $this->app->halt(403, 'Accès réservé aux gestionnaires de commune.');
+            return;
+        }
+        if (!$this->hasValidCsrfToken()) {
+            $this->app->halt(403, 'Jeton CSRF invalide.');
+            return;
+        }
+
+        $problem = $this->db->fetchRow('SELECT commune_id FROM probleme WHERE id = ?', [$id]);
+        if ($problem === null) {
+            $this->app->halt(404, 'Problème introuvable.');
+            return;
+        }
+        if ((string) $user['commune_id'] !== (string) $problem['commune_id']) {
+            $this->app->halt(403, 'Ce problème appartient à une autre commune.');
+            return;
+        }
+
+        $data = $this->app->request()->data;
+        $affectation = trim((string) ($data->consultant_affectation ?? ''));
+        $selection = explode('|', $affectation, 2);
+        $description = trim((string) ($data->description_besoin ?? ''));
+        if (count($selection) !== 2 || $selection[0] === '' || $selection[1] === '') {
+            $this->app->halt(400, 'Choisissez un consultant et une spécialité.');
+            return;
+        }
+        if (preg_match('/\A.{1,2000}\z/us', $description) !== 1) {
+            $this->app->halt(400, 'Décrivez le besoin en 1 à 2 000 caractères.');
+            return;
+        }
+
+        $eligible = $this->db->fetchRow(
+            'SELECT compte.id
+               FROM compte
+               JOIN consultant_commune ON consultant_commune.compte_id = compte.id
+               JOIN consultant_specialite ON consultant_specialite.compte_id = compte.id
+              WHERE compte.id = ? AND compte.role = ? AND compte.actif = 1
+                AND consultant_commune.commune_id = ?
+                AND consultant_specialite.specialite_code = ?',
+            [$selection[0], 'consultant', (string) $problem['commune_id'], $selection[1]]
+        );
+        if ($eligible === null) {
+            $this->app->halt(400, 'Ce consultant ne couvre pas cette commune et cette spécialité.');
+            return;
+        }
+
+        (new Intervention($this->db))->copyFrom([
+            'probleme_id' => (string) $id,
+            'specialite_code' => $selection[1],
+            'description_besoin' => $description,
+            'consultant_id' => $selection[0],
+            'demande_par' => (string) $user['id'],
+        ])->insert();
+
         $this->app->redirect('/problemes/' . rawurlencode((string) $id));
     }
 

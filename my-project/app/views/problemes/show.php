@@ -18,6 +18,8 @@
 /** @var string $base_url */
 /** @var callable(mixed): string $escapeHtml */
 $photo_url = $photo_url ?? null;
+$consultants = $consultants ?? [];
+$interventions = $interventions ?? [];
 $problem_id = $problem_id ?? '';
 $csrf_token = $csrf_token ?? '';
 $can_change_status = $can_change_status ?? false;
@@ -101,6 +103,39 @@ ob_start();
         statutProbleme.addEventListener('change', actualiserMotifStatut);
         actualiserMotifStatut();
         </script>
+
+        <h2>Affecter un consultant</h2>
+        <?php if ($consultants === []): ?>
+            <p>Aucun consultant actif n’est disponible pour cette commune.</p>
+        <?php else: ?>
+            <form method="post" action="<?= $escapeHtml($base_url . 'problemes/' . rawurlencode($problem_id) . '/interventions') ?>">
+                <input type="hidden" name="csrf_token" value="<?= $escapeHtml($csrf_token) ?>">
+                <label for="consultant-affectation">Consultant et spécialité</label>
+                <select id="consultant-affectation" name="consultant_affectation" required>
+                    <option value="">Choisir</option>
+                    <?php foreach ($consultants as $consultant): ?>
+                        <option value="<?= $escapeHtml($consultant['id'] . '|' . $consultant['specialite_code']) ?>">
+                            <?= $escapeHtml($consultant['nom'] . ' — ' . $consultant['specialite_libelle']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <label for="description-besoin">Description du besoin</label>
+                <textarea id="description-besoin" name="description_besoin" maxlength="2000" required></textarea>
+                <button type="submit">Demander l’intervention</button>
+            </form>
+        <?php endif; ?>
+
+        <?php if ($interventions !== []): ?>
+            <h2>Interventions demandées</h2>
+            <?php foreach ($interventions as $intervention): ?>
+                <article>
+                    <h3><?= $escapeHtml($intervention['specialite_libelle']) ?> — <?= $escapeHtml($intervention['consultant_nom']) ?></h3>
+                    <p><?= $escapeHtml($intervention['description_besoin']) ?></p>
+                    <p>Statut : <?= $escapeHtml($intervention['statut']) ?></p>
+                </article>
+            <?php endforeach; ?>
+        <?php endif; ?>
     <?php endif; ?>
 </article>
 <?php
