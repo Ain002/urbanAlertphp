@@ -8,6 +8,7 @@
  *     latitude: float,
  *     longitude: float,
  *     statut_libelle: string,
+ *     statut_code: string,
  *     date_creation: int,
  *     nom_personne?: string|null,
  *     contact?: string|null
@@ -41,8 +42,7 @@ ob_start();
         title="Carte OpenStreetMap montrant la position du problème"
         loading="lazy"
         referrerpolicy="no-referrer"
-        allowfullscreen
-    ></iframe>
+        allowfullscreen></iframe>
 
     <div class="problem-heading">
         <h1><?= $escapeHtml($probleme['type_libelle']) ?></h1>
@@ -82,13 +82,25 @@ ob_start();
             <label for="problem-status">Mettre à jour le statut</label>
             <select id="problem-status" name="statut_code" required>
                 <?php foreach ($status_options as $status): ?>
-                    <option value="<?= $escapeHtml($status['code']) ?>"><?= $escapeHtml($status['libelle']) ?></option>
+                    <option
+                        value="<?= $escapeHtml($status['code']) ?>"
+                        <?= $status['code'] === $probleme['statut_code'] ? 'selected' : '' ?>
+                    ><?= $escapeHtml($status['libelle']) ?></option>
                 <?php endforeach; ?>
             </select>
             <label for="status-reason">Motif (obligatoire pour « bloqué »)</label>
             <textarea id="status-reason" name="motif" maxlength="1000"></textarea>
             <button type="submit">Enregistrer le statut</button>
         </form>
+        <script nonce="<?= $escapeHtml($csp_nonce ?? '') ?>">
+        const statutProbleme = document.getElementById('problem-status');
+        const motifStatut = document.getElementById('status-reason');
+        function actualiserMotifStatut() {
+            motifStatut.required = statutProbleme.value === 'bloque';
+        }
+        statutProbleme.addEventListener('change', actualiserMotifStatut);
+        actualiserMotifStatut();
+        </script>
     <?php endif; ?>
 </article>
 <?php

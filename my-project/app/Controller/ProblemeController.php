@@ -194,6 +194,7 @@ class ProblemeController
                     probleme.latitude,
                     probleme.longitude,
                     statut.libelle AS statut_libelle,
+                    probleme.statut_code,
                     probleme.date_creation
                FROM probleme
                JOIN type_probleme AS type
@@ -247,6 +248,7 @@ class ProblemeController
                 'date_creation' => (int) $row['date_creation'],
                 'nom_personne' => $row['nom_personne'] === null ? null : (string) $row['nom_personne'],
                 'contact' => $row['contact'] === null ? null : (string) $row['contact'],
+                'statut_code' => (string) $row['statut_code'],
             ],
             'map_url' => $mapUrl,
             'problem_id' => (string) $id,
@@ -352,10 +354,11 @@ class ProblemeController
     public function changeStatus($id): void
     {
         $user = $this->session->get('auth_user');
-        if (!is_array($user) || !isset($user['id'], $user['commune_id'])) {
+        if (!is_array($user) || ($user['role'] ?? null) !== 'gestionnaire' || !isset($user['id'], $user['commune_id'])) {
             $this->app->halt(403, 'Accès réservé aux gestionnaires de commune.');
             return;
         }
+
         if (!$this->hasValidCsrfToken()) {
             $this->app->halt(403, 'Jeton CSRF invalide.');
             return;
@@ -520,11 +523,16 @@ class ProblemeController
     private function canManageProblem(string $problemId): bool
     {
         $user = $this->session->get('auth_user');
-        if (!is_array($user) || !isset($user['id'], $user['commune_id'])) {
+        if (
+            !is_array($user)
+            || ($user['role'] ?? null) !== 'gestionnaire'
+            || !isset($user['id'], $user['commune_id'])
+        ) {
             return false;
         }
+
         $problem = $this->db->fetchRow('SELECT commune_id FROM probleme WHERE id = ?', [$problemId]);
-        return $problem !== null && (string) ($user['commune_id'] ?? '') === (string) $problem['commune_id'];
+        return $problem !== null && (string) $user['commune_id'] === (string) $problem['commune_id'];
     }
 
     /** @param array<string, mixed> $user */
@@ -552,8 +560,7 @@ class ProblemeController
         array $typeCodes,
         array $communeIds,
         array $statusCodes
-    )
-    {
+    ) {
         $type = $this->filterOption($input['type'] ?? null, $typeCodes);
         $commune = $this->filterOption($input['commune'] ?? null, $communeIds);
         $status = $this->filterOption($input['statut'] ?? null, $statusCodes);
