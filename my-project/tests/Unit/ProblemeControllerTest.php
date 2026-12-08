@@ -20,7 +20,6 @@ class ProblemeControllerTest extends TestCase
     {
         $db = $this->createDatabase();
         $session = new Session(['test_mode' => true]);
-        $session->set('probleme_comment_csrf', str_repeat('a', 64));
         $request = new Request();
 
         $app = $this->getMockBuilder(Engine::class)
@@ -39,19 +38,13 @@ class ProblemeControllerTest extends TestCase
                     }
 
                     $probleme = $data['problemes'][0];
-                    $commentaires = $probleme['commentaires'];
                     return $probleme['type_libelle'] === 'Route endommagée ou barrée'
                         && $probleme['description'] === 'Nid-de-poule sur la route.'
                         && !isset($probleme['id'])
                         && !isset($probleme['probleme_id'])
-                        && count($commentaires) === 2
-                        && $commentaires[0]['auteur'] === 'martin'
-                        && $commentaires[0]['texte'] === 'Commentaire récent'
-                        && $commentaires[1]['auteur'] === 'Utilisateur anonyme'
-                        && $commentaires[1]['texte'] === 'Commentaire ancien'
+                        && $probleme['commentaires_count'] === 2
                         && $data['current_page'] === 1
-                        && $data['total_pages'] === 1
-                        && $data['csrf_token'] === str_repeat('a', 64);
+                        && $data['total_pages'] === 1;
                 })
             );
 
@@ -399,36 +392,21 @@ class ProblemeControllerTest extends TestCase
                 'longitude' => 47.5079,
                 'statut_libelle' => 'Signalé',
                 'date_creation' => 1765140000,
-                'commentaires' => [[
-                    'auteur' => '<svg onload=alert(3)>',
-                    'date_creation' => 1765140000,
-                    'texte' => '<iframe src=x></iframe>',
-                ], [
-                    'auteur' => 'Aïcha Martin',
-                    'date_creation' => 1765140000,
-                    'texte' => 'Deuxième commentaire',
-                ], [
-                    'auteur' => 'Boris Dupont',
-                    'date_creation' => 1765140000,
-                    'texte' => 'Troisième commentaire',
-                ], [
-                    'auteur' => 'Nora',
-                    'date_creation' => 1765140000,
-                    'texte' => 'Quatrième commentaire',
-                ]],
+                'commentaires_count' => 4,
             ]],
         ]);
 
         $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
         $this->assertStringContainsString('&lt;img src=x onerror=alert(2)&gt;', $html);
-        $this->assertStringContainsString('&lt;svg onload=alert(3)&gt;', $html);
-        $this->assertStringContainsString('&lt;iframe src=x&gt;&lt;/iframe&gt;', $html);
         $this->assertStringContainsString('class="problem-status-badge">Signalé</span>', $html);
-        $this->assertStringContainsString('Voir plus', $html);
-        $this->assertStringContainsString('data-additional-comment hidden', $html);
-        $this->assertStringContainsString('name="probleme_id"', $html);
-        $this->assertStringContainsString('name="csrf_token"', $html);
-        $this->assertStringContainsString('name="page" value="1"', $html);
+        $this->assertStringContainsString('Commentaires (4)', $html);
+        $this->assertStringContainsString('class="comment-page-link"', $html);
+        $this->assertStringContainsString('href="/problemes/private-problem-id/commentaires"', $html);
+        $this->assertStringNotContainsString('Ouvrir la page des commentaires', $html);
+        $this->assertStringNotContainsString('data-comment-toggle', $html);
+        $this->assertStringNotContainsString('data-additional-comment', $html);
+        $this->assertStringNotContainsString('name="probleme_id"', $html);
+        $this->assertStringNotContainsString('name="csrf_token"', $html);
         $this->assertStringContainsString('name="type"', $html);
         $this->assertStringContainsString('name="commune"', $html);
         $this->assertStringContainsString('name="statut"', $html);
@@ -479,6 +457,34 @@ class ProblemeControllerTest extends TestCase
             strpos($html, '<a class="detail-back-button"')
         );
         $this->assertStringContainsString('position: sticky;', $html);
+    }
+
+    public function testCommentsViewStacksCommentInputControls(): void
+    {
+        $view = new View(dirname(__DIR__, 2) . '/app/views');
+        $view->set([
+            'base_url' => '/',
+            'csp_nonce' => 'test-nonce',
+            'escapeHtml' => static function ($value): string {
+                return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            },
+        ]);
+
+        $html = $view->fetch('problemes/comments', [
+            'probleme' => [
+                'id' => 'problem-id',
+                'commune_id' => 'commune-id',
+                'type_libelle' => 'Route endommagée',
+                'commune' => 'Antananarivo',
+            ],
+            'commentaires' => [],
+            'can_write_internal' => false,
+            'csrf_token' => 'test-csrf-token',
+        ]);
+
+        $this->assertStringContainsString('class="card comments-form"', $html);
+        $this->assertStringContainsString('id="comment-text"', $html);
+        $this->assertStringContainsString('type="submit">Publier</button>', $html);
     }
 
     private function createDatabase(): SimplePdo

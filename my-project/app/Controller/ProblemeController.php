@@ -39,12 +39,6 @@ class ProblemeController
 
     public function index(): void
     {
-        $csrfToken = $this->session->get('probleme_comment_csrf');
-        if (!is_string($csrfToken)) {
-            $csrfToken = bin2hex(random_bytes(32));
-            $this->session->set('probleme_comment_csrf', $csrfToken);
-        }
-
         $query = $this->app->request()->query->getData();
         $typeOptions = $this->db->fetchAll(
             'SELECT code, libelle FROM type_probleme ORDER BY libelle COLLATE NOCASE'
@@ -124,7 +118,10 @@ class ProblemeController
                         statut.libelle AS statut_libelle,
                         probleme.date_creation,
                         probleme.date_maj,
-                        probleme.id AS probleme_id_internal
+                        probleme.id AS probleme_id_internal,
+                        (SELECT COUNT(*) FROM commentaire
+                          WHERE commentaire.probleme_id = probleme.id
+                            AND commentaire.visibilite = \'public\') AS commentaires_count
                    FROM probleme
                    JOIN type_probleme AS type
                      ON type.code = probleme.type_probleme_code
@@ -136,59 +133,30 @@ class ProblemeController
                   ORDER BY probleme.date_maj DESC, probleme.date_creation DESC, probleme.id DESC
                   LIMIT ? OFFSET ?
              )
-             SELECT problemes_page.*,
-                 commentaire.auteur_id,
-                 auteur.utilisateur AS auteur_utilisateur,
-                 commentaire.texte AS commentaire_texte,
-                 commentaire.date_creation AS commentaire_date
+             SELECT problemes_page.*
                FROM problemes_page
-               LEFT JOIN commentaire
-                 ON commentaire.probleme_id = problemes_page.probleme_id_internal
-                AND commentaire.visibilite = \'public\'
-               LEFT JOIN compte AS auteur
-                 ON auteur.id = commentaire.auteur_id
               ORDER BY problemes_page.date_maj DESC, problemes_page.date_creation DESC,
-                       problemes_page.probleme_id_internal DESC,
-                       commentaire.date_creation DESC, commentaire.id DESC',
+                       problemes_page.probleme_id_internal DESC',
             array_merge($filterParameters, [self::PAGE_SIZE, $offset])
         );
 
         $problemes = [];
-        $problemeIndexes = [];
         foreach ($rows as $row) {
-            $problemId = (string) $row['probleme_id_internal'];
-            if (!isset($problemeIndexes[$problemId])) {
-                $problemeIndexes[$problemId] = count($problemes);
-                $problemes[] = [
-                    'form_id' => $problemId,
-                    'type_libelle' => (string) $row['type_libelle'],
-                    'description' => $row['description'] === null ? null : (string) $row['description'],
-                    'commune' => (string) $row['commune'],
-                    'latitude' => (float) $row['latitude'],
-                    'longitude' => (float) $row['longitude'],
-                    'statut_libelle' => (string) $row['statut_libelle'],
-                    'date_creation' => (int) $row['date_creation'],
-                    'commentaires' => [],
-                ];
-            }
-
-            if ($row['commentaire_texte'] !== null) {
-                $auteur = $row['auteur_id'] === null
-                    ? 'Utilisateur anonyme'
-                    : (string) $row['auteur_utilisateur'];
-
-                $problemeIndex = $problemeIndexes[$problemId];
-                $problemes[$problemeIndex]['commentaires'][] = [
-                    'auteur' => $auteur,
-                    'date_creation' => (int) $row['commentaire_date'],
-                    'texte' => (string) $row['commentaire_texte'],
-                ];
-            }
+            $problemes[] = [
+                'form_id' => (string) $row['probleme_id_internal'],
+                'type_libelle' => (string) $row['type_libelle'],
+                'description' => $row['description'] === null ? null : (string) $row['description'],
+                'commune' => (string) $row['commune'],
+                'latitude' => (float) $row['latitude'],
+                'longitude' => (float) $row['longitude'],
+                'statut_libelle' => (string) $row['statut_libelle'],
+                'date_creation' => (int) $row['date_creation'],
+                'commentaires_count' => (int) $row['commentaires_count'],
+            ];
         }
 
         $this->app->render('problemes/index', [
             'problemes' => $problemes,
-            'csrf_token' => $csrfToken,
             'type_options' => $typeOptions,
             'commune_options' => $communeOptions,
             'status_options' => $statusOptions,

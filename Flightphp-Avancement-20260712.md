@@ -13,7 +13,7 @@
 | ETU 2 (numéro étudiant du membre 2) | 3925 |
 | Contexte choisi (gargote, papeterie, autre) | service communautaire |
 | Nom du projet | UrbanAlert |
-| Adresse du dépôt Git | … |
+| Adresse du dépôt Git | https://github.com/Ain002/urbanAlertphp |
 
 **Légende des statuts :** `À faire` · `En cours` · `Terminé` · `Bloqué`
 
@@ -24,11 +24,11 @@
 | # | Étape | Statut | Date de fin |
 |---|---|---|---|
 | 1 | Organisation du binôme | Terminé | 05/12/2026 |
-| 2 | Environnement installé | Terminé | … |
-| 3 | Premier « Hello » avec Flight | Terminé | … |
-| 4 | Cahier des charges lu et note de recherche commencée | Terminé | … |
-| 5 | Modèle de données et base SQLite | En cours | … |
-| 6 | Première entité de bout en bout (clients) | À faire | … |
+| 2 | Environnement installé | Terminé | 07/12/2026 |
+| 3 | Premier « Hello » avec Flight | Terminé | 07/12/2026 |
+| 4 | Cahier des charges lu et note de recherche commencée | Terminé | 07/12/2026 |
+| 5 | Modèle de données et base SQLite | Terminé | 07/12/2026 |
+| 6 | Première entité de bout en bout (clients) | En cours | … |
 | 7 | Authentification et rôles | À faire | … |
 | 8 | Maquettes et retours visuels | À faire | … |
 | 9 | Jalon de fin de séance | À faire | … |
@@ -79,7 +79,7 @@
 
 - [x] Cahier des charges lu par les deux membres
 - [x] Rôles et droits de chaque rôle définis (tableau ci-dessous)
-- [ ] Réponses aux pistes de recherche commencées
+- [x] Réponses aux pistes de recherche commencées
 
 **Droits par rôle :**
 
@@ -116,7 +116,7 @@
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Liste | [ ] | … | … |
+| Liste | [x] | … | … |
 | Pagination | [ ] | … | … |
 | Détail | [ ] | … | … |
 | Page 404 pour un identifiant inexistant | [ ] | … | … |
