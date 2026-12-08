@@ -11,7 +11,7 @@ ob_start();
 <a href="<?= $escapeHtml($base_url . 'problemes/' . rawurlencode($probleme['id'])) ?>">Retour au problème</a>
 <h1>Commentaires : <?= $escapeHtml($probleme['type_libelle']) ?></h1>
 <p><?= $escapeHtml($probleme['commune']) ?></p>
-<form class="card" method="post" action="<?= $escapeHtml($base_url . 'problemes/commentaires') ?>">
+<form class="card comments-form" method="post" action="<?= $escapeHtml($base_url . 'problemes/commentaires') ?>">
     <input type="hidden" name="probleme_id" value="<?= $escapeHtml($probleme['id']) ?>">
     <input type="hidden" name="csrf_token" value="<?= $escapeHtml($csrf_token) ?>">
     <input type="hidden" name="return_to" value="/problemes/<?= $escapeHtml(rawurlencode($probleme['id'])) ?>/commentaires">

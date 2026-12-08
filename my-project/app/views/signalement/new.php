@@ -14,14 +14,14 @@ ob_start();
         <h1>Nouveau signalement</h1>
 
         <?php if (!empty($success)): ?>
-            <p role="status"><?= $escape($success) ?></p>
+            <p class="signalement-message" role="status"><?= $escape($success) ?></p>
         <?php endif; ?>
 
         <?php if (!empty($error)): ?>
-            <p role="alert"><?= $escape($error) ?></p>
+            <p class="signalement-message" role="alert"><?= $escape($error) ?></p>
         <?php endif; ?>
 
-        <form method="post" enctype="multipart/form-data" action="<?= $escape(($base_url ?? '/') . 'signalement/nouveau') ?>">
+        <form class="card signalement-form" method="post" enctype="multipart/form-data" action="<?= $escape(($base_url ?? '/') . 'signalement/nouveau') ?>">
             <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
 
             <label for="commune_id">Commune</label>

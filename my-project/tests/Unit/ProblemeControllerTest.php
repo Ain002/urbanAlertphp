@@ -459,6 +459,34 @@ class ProblemeControllerTest extends TestCase
         $this->assertStringContainsString('position: sticky;', $html);
     }
 
+    public function testCommentsViewStacksCommentInputControls(): void
+    {
+        $view = new View(dirname(__DIR__, 2) . '/app/views');
+        $view->set([
+            'base_url' => '/',
+            'csp_nonce' => 'test-nonce',
+            'escapeHtml' => static function ($value): string {
+                return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            },
+        ]);
+
+        $html = $view->fetch('problemes/comments', [
+            'probleme' => [
+                'id' => 'problem-id',
+                'commune_id' => 'commune-id',
+                'type_libelle' => 'Route endommagée',
+                'commune' => 'Antananarivo',
+            ],
+            'commentaires' => [],
+            'can_write_internal' => false,
+            'csrf_token' => 'test-csrf-token',
+        ]);
+
+        $this->assertStringContainsString('class="card comments-form"', $html);
+        $this->assertStringContainsString('id="comment-text"', $html);
+        $this->assertStringContainsString('type="submit">Publier</button>', $html);
+    }
+
     private function createDatabase(): SimplePdo
     {
         $db = new SimplePdo('sqlite::memory:');

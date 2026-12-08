@@ -1,3 +1,5 @@
+UrbanAlert-Demo-2026!
+
 # Flight PHP Skeleton
 
 Official starter for [Flight PHP](https://docs.flightphp.com) — a fast, simple, extensible micro-framework.
@@ -55,6 +57,16 @@ php runway migrate
 # → http://localhost:8000/posts
 # → http://localhost:8000/api/posts
 ```
+
+### Administration des comptes UrbanAlert
+
+Après l’initialisation du schéma UrbanAlert (`migrations/01.sql`), exécutez
+`php runway migrate` pour créer le référentiel des rôles et relier les comptes
+existants à celui-ci. Un administrateur connecté peut ensuite ouvrir
+`/admin/comptes` pour rechercher et paginer les comptes, en créer, ou modifier
+leur rôle, leur état et leur mot de passe. Un mot de passe laissé vide reste
+inchangé ; l’administrateur ne peut pas désactiver son propre compte ni changer
+son propre rôle.
 
 ### Docker
 

@@ -13,6 +13,7 @@ use App\Controller\PostController;
 use App\Controller\RoleTestController;
 use App\Controller\SettingsController;
 use App\Controller\SignalementController;
+use App\Controller\AdminAccountController;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
 use flight\net\Router;
@@ -33,8 +34,15 @@ $router->group('', function (Router $router) use ($config) {
 
         $router->get('/connexion', [AuthController::class, 'loginForm']);
         $router->post('/connexion', [AuthController::class, 'login']);
+        $router->get('/inscription', [AuthController::class, 'registerForm']);
+        $router->post('/inscription', [AuthController::class, 'register']);
         $router->post('/deconnexion', [AuthController::class, 'logout']);
         $router->get('/espace-test/@role:[a-z]+', [RoleTestController::class, 'show']);
+        $router->get('/admin/comptes', [AdminAccountController::class, 'index']);
+        $router->get('/admin/comptes/nouveau', [AdminAccountController::class, 'newForm']);
+        $router->post('/admin/comptes/nouveau', [AdminAccountController::class, 'create']);
+        $router->get('/admin/comptes/@id:[A-Za-z0-9-]+/modifier', [AdminAccountController::class, 'editForm']);
+        $router->post('/admin/comptes/@id:[A-Za-z0-9-]+/modifier', [AdminAccountController::class, 'update']);
         $router->get('/signalement/nouveau', [SignalementController::class, 'newForm']);
         $router->post('/signalement/nouveau', [SignalementController::class, 'create']);
 
