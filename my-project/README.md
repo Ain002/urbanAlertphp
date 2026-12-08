@@ -68,6 +68,12 @@ leur rôle, leur état et leur mot de passe. Un mot de passe laissé vide reste
 inchangé ; l’administrateur ne peut pas désactiver son propre compte ni changer
 son propre rôle.
 
+Les autres référentiels sont accessibles aux administrateurs depuis `/admin/communes`,
+`/admin/types-problemes` et `/admin/statuts`. Chaque liste permet une recherche et
+une pagination de 10 éléments ; les statuts peuvent aussi être filtrés selon leur
+caractère final. Les codes des types et des statuts restent immuables après création,
+car ils servent de clés de référence.
+
 ### Docker
 
 ```bash

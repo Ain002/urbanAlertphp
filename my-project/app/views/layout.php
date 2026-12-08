@@ -44,12 +44,13 @@ if (($wideMain ?? false) === true) {
             border-bottom: 1px solid var(--border);
             padding: 1rem 1.5rem;
             display: flex;
+            flex-wrap: wrap;
             gap: 1.5rem;
             align-items: center;
             background: var(--panel);
         }
         header .brand { font-weight: 700; letter-spacing: 0.02em; }
-        header nav { display: flex; gap: 1rem; font-size: 0.95rem; }
+        header nav { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.95rem; }
         main { max-width: 720px; margin: 2rem auto; padding: 0 1.5rem; }
         main.wide-main { max-width: 1180px; }
         .card {
@@ -289,7 +290,9 @@ if (($wideMain ?? false) === true) {
         .problem-map { width: 100%; min-height: 20rem; border: 0; border-radius: 8px; }
         .problem-photo { display: block; max-width: 100%; max-height: 32rem; margin: 0 auto 1rem; border-radius: 8px; }
         .admin-account-filters,
-        .admin-account-form {
+        .admin-account-form,
+        .admin-reference-filters,
+        .admin-reference-form {
             display: grid;
             gap: .75rem;
         }
@@ -297,8 +300,14 @@ if (($wideMain ?? false) === true) {
             grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
             align-items: end;
         }
+        .admin-reference-filters {
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+            align-items: end;
+        }
         .admin-account-filters label,
-        .admin-account-form label {
+        .admin-account-form label,
+        .admin-reference-filters label,
+        .admin-reference-form label {
             display: grid;
             gap: .35rem;
             font-weight: 600;
@@ -306,7 +315,11 @@ if (($wideMain ?? false) === true) {
         .admin-account-filters input,
         .admin-account-filters select,
         .admin-account-form input:not([type="hidden"]),
-        .admin-account-form select {
+        .admin-account-form select,
+        .admin-reference-filters input,
+        .admin-reference-filters select,
+        .admin-reference-form input:not([type="hidden"]),
+        .admin-reference-form select {
             width: 100%;
             min-height: 2.75rem;
             padding: .6rem .75rem;
@@ -317,6 +330,8 @@ if (($wideMain ?? false) === true) {
         }
         .admin-account-filters button,
         .admin-account-form button,
+        .admin-reference-filters button,
+        .admin-reference-form button,
         .admin-button {
             display: inline-flex;
             align-items: center;
@@ -333,15 +348,24 @@ if (($wideMain ?? false) === true) {
         .admin-account-filters button:focus-visible,
         .admin-account-form button:hover,
         .admin-account-form button:focus-visible,
+        .admin-reference-filters button:hover,
+        .admin-reference-filters button:focus-visible,
+        .admin-reference-form button:hover,
+        .admin-reference-form button:focus-visible,
         .admin-button:hover,
         .admin-button:focus-visible {
             border-color: var(--accent);
         }
-        .admin-account-form { max-width: 42rem; }
+        .admin-account-form,
+        .admin-reference-form { max-width: 42rem; }
         .admin-account-form input:focus-visible,
         .admin-account-form select:focus-visible,
         .admin-account-filters input:focus-visible,
-        .admin-account-filters select:focus-visible {
+        .admin-account-filters select:focus-visible,
+        .admin-reference-form input:focus-visible,
+        .admin-reference-form select:focus-visible,
+        .admin-reference-filters input:focus-visible,
+        .admin-reference-filters select:focus-visible {
             outline: 2px solid var(--accent);
             outline-offset: 2px;
         }
@@ -359,15 +383,25 @@ if (($wideMain ?? false) === true) {
             min-width: 900px;
             border-collapse: collapse;
         }
+        .admin-reference-table-wrap { overflow-x: auto; }
+        .admin-reference-table {
+            width: 100%;
+            min-width: 600px;
+            border-collapse: collapse;
+        }
         .admin-account-table th,
-        .admin-account-table td {
+        .admin-account-table td,
+        .admin-reference-table th,
+        .admin-reference-table td {
             padding: .65rem;
             border-bottom: 1px solid var(--border);
             text-align: left;
             vertical-align: top;
         }
-        .admin-account-table th { white-space: nowrap; }
-        .admin-account-message {
+        .admin-account-table th,
+        .admin-reference-table th { white-space: nowrap; }
+        .admin-account-message,
+        .admin-reference-message {
             margin: 0 0 1rem;
             padding: .75rem;
             background: var(--panel);
@@ -375,7 +409,8 @@ if (($wideMain ?? false) === true) {
             border-left: 3px solid var(--accent);
             border-radius: 6px;
         }
-        .admin-account-errors {
+        .admin-account-errors,
+        .admin-reference-errors {
             margin: 0 0 1rem;
             padding: .75rem .75rem .75rem 2rem;
             border-left: 3px solid #b33a3a;
@@ -398,11 +433,16 @@ if (($wideMain ?? false) === true) {
             <div class="brand">UrbanAlert</div>
             <nav>
                 <a href="<?= $escape($base_url) ?>">Problèmes</a>
+                <?php if (is_array($auth_user ?? null) && ($auth_user['role'] ?? null) !== 'administrateur'): ?>
                 <a href="<?= $escape($base_url . 'signalement/nouveau') ?>">Signaler</a>
+                <?php endif; ?>
                 <a href="<?= $escape($base_url . 'parametres') ?>">Paramètres</a>
                 <?php if (is_array($auth_user ?? null)): ?>
                     <?php if (($auth_user['role'] ?? null) === 'administrateur'): ?>
                         <a href="<?= $escape($base_url . 'admin/comptes') ?>">Comptes</a>
+                        <a href="<?= $escape($base_url . 'admin/communes') ?>">Communes</a>
+                        <a href="<?= $escape($base_url . 'admin/types-problemes') ?>">Types de problème</a>
+                        <a href="<?= $escape($base_url . 'admin/statuts') ?>">Statuts</a>
                     <?php endif; ?>
                     <span><?= $escape($auth_user['utilisateur'] ?? '') ?></span>
                     <form method="post" action="<?= $escape($base_url . 'deconnexion') ?>">

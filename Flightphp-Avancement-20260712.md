@@ -15,7 +15,7 @@
 | Nom du projet | UrbanAlert |
 | Adresse du dépôt Git | https://github.com/Ain002/urbanAlertphp |
 
-**Légende des statuts :** `À faire` · `En cours` · `Terminé` · `Bloqué`
+**Légende des statuts :** `À faire` · `En cours`https://github.com/Ain002/urbanAlertphp · `Terminé` · `Bloqué`
 
 ---
 
@@ -116,12 +116,12 @@
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Liste | [x] | … | … |
-| Pagination | [ ] | … | … |
-| Détail | [ ] | … | … |
-| Page 404 pour un identifiant inexistant | [ ] | … | … |
-| Formulaire de création avec validation côté serveur | [ ] | … | … |
-| Modification | [ ] | … | … |
+| Liste | [x] | 07/12/2026 | 4028 |
+| Pagination | [x] | 07/12/2026 | 4028 |
+| Détail | [x] | 07/12/2026 | 3925 |
+| Page 404 pour un identifiant inexistant | [ ] | … |ETU … |
+| Formulaire de création avec validation côté serveur | [x] | 07/10/2026 | 3925 |
+| Modification | [x] | 08/12/2026 | 4028 |
 | Suppression avec confirmation | [ ] | … | … |
 
 **Choix techniques justifiés (organisation du code, gestion des erreurs, validation) :**
@@ -172,7 +172,7 @@
 
 Une ligne par séance de travail.
 
-| Date | Durée | Réalisé | Reste à faire | Blocages |
+| Date | Durée | Réalisé | Reste à faire | Blocages |ETU
 |---|---|---|---|---|
 | … | … | … | … | … |
 
