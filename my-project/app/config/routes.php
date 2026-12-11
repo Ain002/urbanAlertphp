@@ -14,6 +14,7 @@ use App\Controller\RoleTestController;
 use App\Controller\SettingsController;
 use App\Controller\SignalementController;
 use App\Controller\AdminAccountController;
+use App\Controller\AdminReferenceController;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
 use flight\net\Router;
@@ -44,6 +45,17 @@ $router->group('', function (Router $router) use ($config) {
         $router->post('/admin/comptes/nouveau', [AdminAccountController::class, 'create']);
         $router->get('/admin/comptes/@id:[A-Za-z0-9-]+/modifier', [AdminAccountController::class, 'editForm']);
         $router->post('/admin/comptes/@id:[A-Za-z0-9-]+/modifier', [AdminAccountController::class, 'update']);
+        $router->get('/admin/@type:[a-z-]+', [AdminReferenceController::class, 'index']);
+        $router->get('/admin/@type:[a-z-]+/nouveau', [AdminReferenceController::class, 'newForm']);
+        $router->post('/admin/@type:[a-z-]+/nouveau', [AdminReferenceController::class, 'create']);
+        $router->get(
+            '/admin/@type:[a-z-]+/@key:[A-Za-z0-9_-]+/modifier',
+            [AdminReferenceController::class, 'editForm']
+        );
+        $router->post(
+            '/admin/@type:[a-z-]+/@key:[A-Za-z0-9_-]+/modifier',
+            [AdminReferenceController::class, 'update']
+        );
         $router->get('/signalement/nouveau', [SignalementController::class, 'newForm']);
         $router->post('/signalement/nouveau', [SignalementController::class, 'create']);
 
