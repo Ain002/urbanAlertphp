@@ -15,7 +15,7 @@
 | Nom du projet | UrbanAlert |
 | Adresse du dépôt Git | https://github.com/Ain002/urbanAlertphp |
 
-**Légende des statuts :** `À faire` · `En cours`https://github.com/Ain002/urbanAlertphp · `Terminé` · `Bloqué`
+**Légende des statuts :** `À faire` · `En cours` · `Terminé` · `Bloqué`
 
 ---
 

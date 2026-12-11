@@ -1,5 +1,3 @@
-UrbanAlert-Demo-2026!
-
 # Flight PHP Skeleton
 
 Official starter for [Flight PHP](https://docs.flightphp.com) — a fast, simple, extensible micro-framework.
