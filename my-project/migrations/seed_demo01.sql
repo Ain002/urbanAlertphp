@@ -65,3 +65,6 @@ VALUES (
     47.5079,
     'publie'
 );
+
+INSERT OR IGNORE INTO signalement_probleme (signalement_id, probleme_id)
+VALUES ('demo-signalement-voirie', 'demo-probleme-voirie');

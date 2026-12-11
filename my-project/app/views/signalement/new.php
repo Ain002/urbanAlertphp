@@ -9,6 +9,7 @@
 /** @var string|null $csp_nonce */
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $values = is_array($values ?? null) ? $values : [];
+$selectedTypes = is_array($values['type_probleme_codes'] ?? null) ? $values['type_probleme_codes'] : [];
 ob_start();
 ?>
         <h1>Nouveau signalement</h1>
@@ -34,12 +35,11 @@ ob_start();
                 <?php endforeach; ?>
             </select>
 
-            <label for="type_probleme_code">Type de problème</label>
-            <select id="type_probleme_code" name="type_probleme_code" required>
-                <option value="">Choisir un type</option>
+            <label for="type_probleme_codes">Types de problème</label>
+            <select id="type_probleme_codes" name="type_probleme_codes[]" multiple required>
                 <?php foreach ($typesProblemes as $type): ?>
-                    <option value="<?= $escape($type->code) ?>"<?= ($values['type_probleme_code'] ?? '') === $type->code ? ' selected' : '' ?>>
-                        <?= $escape($type->libelle) ?>
+                    <option value="<?= $escape($type->code) ?>"<?= in_array($type->code, $selectedTypes, true) ? ' selected' : '' ?>>
+                        <?= $escape($type->libelle) ?><?php if (isset($type->pu_mga) && $type->pu_mga !== null): ?> — PU : <?= $escape(number_format((float) $type->pu_mga, 2, ',', ' ')) ?> MGA<?php endif; ?>
                     </option>
                 <?php endforeach; ?>
             </select>

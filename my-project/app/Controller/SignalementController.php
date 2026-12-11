@@ -79,25 +79,43 @@ class SignalementController
         return $sessionToken !== '' && hash_equals($sessionToken, $requestToken);
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, mixed> */
     private function readFormValues(): array
     {
         $request = $this->app->request()->data;
+        $typeCodes = $request->type_probleme_codes ?? [];
+        if (is_array($typeCodes)) {
+            foreach ($typeCodes as $typeCode) {
+                if (!is_string($typeCode)) {
+                    $typeCodes = [];
+                    break;
+                }
+            }
+        } else {
+            $typeCodes = [];
+        }
 
         return [
             'commune_id' => trim((string) ($request->commune_id ?? '')),
-            'type_probleme_code' => trim((string) ($request->type_probleme_code ?? '')),
+            'type_probleme_codes' => array_values(array_unique(array_map(
+                static fn (string $typeCode): string => trim($typeCode),
+                $typeCodes
+            ))),
             'latitude' => trim((string) ($request->latitude ?? '')),
             'longitude' => trim((string) ($request->longitude ?? '')),
             'description' => trim((string) ($request->description ?? '')),
         ];
     }
 
-    /** @param array<string, string> $values */
+    /** @param array<string, mixed> $values */
     private function validateFormValues(array $values): ?string
     {
-        if ($values['commune_id'] === '' || $values['type_probleme_code'] === '') {
-            return 'Choisissez une commune et un type de problème.';
+        if (
+            $values['commune_id'] === ''
+            || !is_array($values['type_probleme_codes'])
+            || $values['type_probleme_codes'] === []
+        ) {
+            return 'Choisissez une commune et au moins un type de problème.';
         }
 
         if (!$this->hasValidCoordinates($values)) {
@@ -105,16 +123,23 @@ class SignalementController
         }
 
         $communeExists = (new Commune($this->db))->existsById($values['commune_id']);
-        $typeExists = (new TypeProbleme($this->db))->existsByCode($values['type_probleme_code']);
+        $typeModel = new TypeProbleme($this->db);
+        $typeExists = true;
+        foreach ($values['type_probleme_codes'] as $typeCode) {
+            if (!is_string($typeCode) || $typeCode === '' || !$typeModel->existsByCode($typeCode)) {
+                $typeExists = false;
+                break;
+            }
+        }
 
         if (!$communeExists || !$typeExists) {
-            return 'La commune ou le type choisi n’existe plus. Rechargez le formulaire.';
+            return 'La commune ou un type choisi n’existe plus. Rechargez le formulaire.';
         }
 
         return null;
     }
 
-    /** @param array<string, string> $values */
+    /** @param array<string, mixed> $values */
     private function hasValidCoordinates(array $values): bool
     {
         $latitude = filter_var($values['latitude'], FILTER_VALIDATE_FLOAT);
@@ -124,10 +149,14 @@ class SignalementController
             && $longitude !== false && $longitude >= -180 && $longitude <= 180;
     }
 
-    /** @param array<string, string> $values */
+    /** @param array<string, mixed> $values */
     private function saveSignalement(array $values, string $authorId, ?UploadedFile $photo): void
     {
-        $problemId = bin2hex(random_bytes(16));
+        $typeCodes = $values['type_probleme_codes'];
+        $problemIds = [];
+        foreach ($typeCodes as $typeCode) {
+            $problemIds[] = bin2hex(random_bytes(16));
+        }
         $reportId = bin2hex(random_bytes(16));
         $latitude = (float) $values['latitude'];
         $longitude = (float) $values['longitude'];
@@ -135,23 +164,32 @@ class SignalementController
         $storedPhoto = null;
         $this->db->beginTransaction();
         try {
-            (new Probleme($this->db))->copyFrom([
-                'id' => $problemId,
-                'commune_id' => $values['commune_id'],
-                'type_probleme_code' => $values['type_probleme_code'],
-                'latitude' => $latitude,
-                'longitude' => $longitude,
-            ])->insert();
+            foreach ($typeCodes as $index => $typeCode) {
+                (new Probleme($this->db))->copyFrom([
+                    'id' => $problemIds[$index],
+                    'commune_id' => $values['commune_id'],
+                    'type_probleme_code' => $typeCode,
+                    'latitude' => $latitude,
+                    'longitude' => $longitude,
+                ])->insert();
+            }
 
             (new Signalement($this->db))->copyFrom([
                 'id' => $reportId,
-                'probleme_id' => $problemId,
+                'probleme_id' => $problemIds[0],
                 'auteur_id' => $authorId,
-                'type_probleme_code' => $values['type_probleme_code'],
+                'type_probleme_code' => $typeCodes[0],
                 'description' => $values['description'] !== '' ? $values['description'] : null,
                 'latitude' => $latitude,
                 'longitude' => $longitude,
             ])->insert();
+
+            $link = $this->db->prepare(
+                'INSERT INTO signalement_probleme (signalement_id, probleme_id) VALUES (?, ?)'
+            );
+            foreach ($problemIds as $problemId) {
+                $link->execute([$reportId, $problemId]);
+            }
 
             if ($photo !== null) {
                 $storedPhoto = $this->storePhoto($photo);
@@ -223,7 +261,7 @@ class SignalementController
         return true;
     }
 
-    /** @param array<string, string> $values */
+    /** @param array<string, mixed> $values */
     private function renderForm(array $values = [], ?string $error = null): void
     {
         $csrfToken = bin2hex(random_bytes(32));

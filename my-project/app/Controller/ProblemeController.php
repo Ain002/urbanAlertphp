@@ -108,7 +108,9 @@ class ProblemeController
                  SELECT type.libelle AS type_libelle,
                         COALESCE(
                             (SELECT signalement.description FROM signalement
-                              WHERE signalement.probleme_id = probleme.id
+                              JOIN signalement_probleme
+                                ON signalement_probleme.signalement_id = signalement.id
+                              WHERE signalement_probleme.probleme_id = probleme.id
                                 AND signalement.visibilite = \'publie\'
                               ORDER BY signalement.date_creation DESC LIMIT 1),
                             probleme.titre
@@ -184,7 +186,9 @@ class ProblemeController
             'SELECT type.libelle AS type_libelle,
                     COALESCE(
                         (SELECT signalement.description FROM signalement
-                          WHERE signalement.probleme_id = probleme.id
+                          JOIN signalement_probleme
+                            ON signalement_probleme.signalement_id = signalement.id
+                          WHERE signalement_probleme.probleme_id = probleme.id
                             AND signalement.visibilite = \'publie\'
                           ORDER BY signalement.date_creation DESC LIMIT 1),
                         probleme.titre
@@ -208,7 +212,9 @@ class ProblemeController
                LEFT JOIN signalement AS detail_signalement
                  ON detail_signalement.id = (
                     SELECT signalement.id FROM signalement
-                     WHERE signalement.probleme_id = probleme.id
+                     JOIN signalement_probleme
+                       ON signalement_probleme.signalement_id = signalement.id
+                     WHERE signalement_probleme.probleme_id = probleme.id
                        AND signalement.visibilite = \'publie\'
                      ORDER BY signalement.date_creation DESC LIMIT 1
                  )
@@ -306,7 +312,9 @@ class ProblemeController
             "SELECT piece_jointe.chemin, piece_jointe.mime_type
                FROM piece_jointe
                JOIN signalement ON signalement.id = piece_jointe.signalement_id
-              WHERE signalement.probleme_id = ? AND signalement.visibilite = 'publie'
+               JOIN signalement_probleme
+                 ON signalement_probleme.signalement_id = signalement.id
+              WHERE signalement_probleme.probleme_id = ? AND signalement.visibilite = 'publie'
                 AND piece_jointe.mime_type IN ('image/jpeg', 'image/png', 'image/webp')
               ORDER BY piece_jointe.date_ajout DESC
               LIMIT 1",
@@ -334,7 +342,9 @@ class ProblemeController
             "SELECT piece_jointe.id
                FROM piece_jointe
                JOIN signalement ON signalement.id = piece_jointe.signalement_id
-              WHERE signalement.probleme_id = ? AND signalement.visibilite = 'publie'
+               JOIN signalement_probleme
+                 ON signalement_probleme.signalement_id = signalement.id
+              WHERE signalement_probleme.probleme_id = ? AND signalement.visibilite = 'publie'
                 AND piece_jointe.mime_type IN ('image/jpeg', 'image/png', 'image/webp')
               ORDER BY piece_jointe.date_ajout DESC
               LIMIT 1",
