@@ -39,7 +39,7 @@ class SignalementControllerTest extends TestCase
         (new SignalementController($app, $db, $session))->create();
 
         $this->assertSame(1, (int) $db->fetchField('SELECT COUNT(*) FROM signalement'));
-        $this->assertSame(2, (int) $db->fetchField('SELECT COUNT(*) FROM probleme'));
+        $this->assertSame(3, (int) $db->fetchField('SELECT COUNT(*) FROM probleme'));
         $typeRows = $db->fetchAll(
             'SELECT probleme.type_probleme_code
                FROM signalement_probleme
@@ -50,7 +50,7 @@ class SignalementControllerTest extends TestCase
         foreach ($typeRows as $row) {
             $typeCodes[] = (string) $row['type_probleme_code'];
         }
-        $this->assertSame(['eau', 'route'], $typeCodes);
+        $this->assertSame(['eau', 'route', 'route'], $typeCodes);
     }
 
     private function createDatabase(): SimplePdo

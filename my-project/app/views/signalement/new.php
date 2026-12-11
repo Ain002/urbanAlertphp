@@ -2,7 +2,7 @@
 /** @var string $csrfToken */
 /** @var list<\App\Model\Commune> $communes */
 /** @var list<\App\Model\TypeProbleme> $typesProblemes */
-/** @var array<string, string> $values */
+/** @var array<string, mixed> $values */
 /** @var string|null $error */
 /** @var string|null $success */
 /** @var string|null $base_url */
@@ -10,6 +10,9 @@
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $values = is_array($values ?? null) ? $values : [];
 $selectedTypes = is_array($values['type_probleme_codes'] ?? null) ? $values['type_probleme_codes'] : [];
+if ($selectedTypes === []) {
+    $selectedTypes = [''];
+}
 ob_start();
 ?>
         <h1>Nouveau signalement</h1>
@@ -35,14 +38,45 @@ ob_start();
                 <?php endforeach; ?>
             </select>
 
-            <label for="type_probleme_codes">Types de problème</label>
-            <select id="type_probleme_codes" name="type_probleme_codes[]" multiple required>
-                <?php foreach ($typesProblemes as $type): ?>
-                    <option value="<?= $escape($type->code) ?>"<?= in_array($type->code, $selectedTypes, true) ? ' selected' : '' ?>>
-                        <?= $escape($type->libelle) ?><?php if (isset($type->pu_mga) && $type->pu_mga !== null): ?> — PU : <?= $escape(number_format((float) $type->pu_mga, 2, ',', ' ')) ?> MGA<?php endif; ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
+            <fieldset class="problem-list">
+                <legend>Problèmes du signalement</legend>
+                <div id="problem-entries">
+                    <?php foreach ($selectedTypes as $selectedType): ?>
+                        <div class="problem-entry">
+                            <label>
+                                Type de problème
+                                <select name="type_probleme_codes[]" required>
+                                    <option value=""<?= $selectedType === '' ? ' selected' : '' ?>>Choisir un type</option>
+                                    <?php foreach ($typesProblemes as $type): ?>
+                                        <option value="<?= $escape($type->code) ?>"<?= $selectedType === $type->code ? ' selected' : '' ?>>
+                                            <?= $escape($type->libelle) ?><?php if (isset($type->pu_mga) && $type->pu_mga !== null): ?> — PU indicatif : <?= $escape(number_format((float) $type->pu_mga, 2, ',', ' ')) ?> MGA<?php endif; ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </label>
+                            <button class="remove-problem" type="button"<?= count($selectedTypes) === 1 ? ' hidden' : '' ?>>Retirer</button>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <button id="add-problem" type="button">Ajouter un problème</button>
+                <template id="problem-entry-template">
+                    <div class="problem-entry">
+                        <label>
+                            Type de problème
+                            <select name="type_probleme_codes[]" required>
+                                <option value="" selected>Choisir un type</option>
+                                <?php foreach ($typesProblemes as $type): ?>
+                                    <option value="<?= $escape($type->code) ?>">
+                                        <?= $escape($type->libelle) ?><?php if (isset($type->pu_mga) && $type->pu_mga !== null): ?> — PU indicatif : <?= $escape(number_format((float) $type->pu_mga, 2, ',', ' ')) ?> MGA<?php endif; ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <button class="remove-problem" type="button">Retirer</button>
+                    </div>
+                </template>
+            </fieldset>
+            <small>Tarifs indicatifs, à confirmer selon les coûts locaux.</small>
 
             <h2>Localisation</h2>
             <button type="button" id="locate-me">Utiliser ma position</button>
@@ -94,6 +128,35 @@ ob_start();
             message.textContent = error.message;
         });
     });
+
+    const problemEntries = document.getElementById('problem-entries');
+    const problemTemplate = document.getElementById('problem-entry-template');
+    const addProblemButton = document.getElementById('add-problem');
+
+    function updateProblemRows() {
+        const rows = problemEntries.querySelectorAll('.problem-entry');
+        rows.forEach(function (row) {
+            row.querySelector('.remove-problem').hidden = rows.length === 1;
+        });
+    }
+
+    function bindRemoveButton(button) {
+        button.addEventListener('click', function () {
+            button.closest('.problem-entry').remove();
+            updateProblemRows();
+        });
+    }
+
+    problemEntries.querySelectorAll('.remove-problem').forEach(bindRemoveButton);
+    addProblemButton.addEventListener('click', function () {
+        const newRow = problemTemplate.content.cloneNode(true);
+        const row = newRow.querySelector('.problem-entry');
+        bindRemoveButton(row.querySelector('.remove-problem'));
+        problemEntries.appendChild(newRow);
+        updateProblemRows();
+        row.querySelector('select').focus();
+    });
+    updateProblemRows();
     </script>
 <?php
 $content = (string) ob_get_clean();

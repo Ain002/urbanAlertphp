@@ -97,10 +97,10 @@ class SignalementController
 
         return [
             'commune_id' => trim((string) ($request->commune_id ?? '')),
-            'type_probleme_codes' => array_values(array_unique(array_map(
+            'type_probleme_codes' => array_values(array_map(
                 static fn (string $typeCode): string => trim($typeCode),
                 $typeCodes
-            ))),
+            )),
             'latitude' => trim((string) ($request->latitude ?? '')),
             'longitude' => trim((string) ($request->longitude ?? '')),
             'description' => trim((string) ($request->description ?? '')),
@@ -115,7 +115,7 @@ class SignalementController
             || !is_array($values['type_probleme_codes'])
             || $values['type_probleme_codes'] === []
         ) {
-            return 'Choisissez une commune et au moins un type de problème.';
+            return 'Choisissez une commune et ajoutez au moins un problème.';
         }
 
         if (!$this->hasValidCoordinates($values)) {
@@ -126,7 +126,10 @@ class SignalementController
         $typeModel = new TypeProbleme($this->db);
         $typeExists = true;
         foreach ($values['type_probleme_codes'] as $typeCode) {
-            if (!is_string($typeCode) || $typeCode === '' || !$typeModel->existsByCode($typeCode)) {
+            if (!is_string($typeCode) || $typeCode === '') {
+                return 'Choisissez un type de problème pour chaque problème ajouté.';
+            }
+            if (!$typeModel->existsByCode($typeCode)) {
                 $typeExists = false;
                 break;
             }

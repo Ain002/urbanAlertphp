@@ -169,6 +169,34 @@ if (($wideMain ?? false) === true) {
         }
         .signalement-form label { font-weight: 600; }
         .signalement-form h2 { margin: 1rem 0 0; }
+        .signalement-form .problem-list {
+            min-width: 0;
+            margin: 0;
+            padding: 0;
+            border: 0;
+        }
+        .problem-list legend {
+            margin-bottom: .35rem;
+            padding: 0;
+            font-weight: 600;
+        }
+        #problem-entries {
+            display: grid;
+            gap: .65rem;
+        }
+        .problem-entry {
+            display: flex;
+            align-items: end;
+            gap: .65rem;
+        }
+        .problem-entry label {
+            display: grid;
+            flex: 1;
+            gap: .35rem;
+        }
+        .problem-entry button {
+            margin-bottom: 0;
+        }
         .signalement-form select,
         .signalement-form input:not([type="hidden"]),
         .signalement-form textarea {

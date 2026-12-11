@@ -24,6 +24,11 @@ class SignalementViewTest extends TestCase
             'libelle' => 'Route endommagée',
             'pu_mga' => 125000.5,
         ]);
+        $otherType = (new TypeProbleme($db))->copyFrom([
+            'code' => 'eau',
+            'libelle' => 'Coupure d’eau',
+            'pu_mga' => null,
+        ]);
         $view = new View(dirname(__DIR__, 2) . '/app/views');
         $view->set([
             'base_url' => '/urban-alert/',
@@ -33,8 +38,8 @@ class SignalementViewTest extends TestCase
         $html = $view->fetch('signalement/new', [
             'csrfToken' => 'test-csrf-token',
             'communes' => [$commune],
-            'typesProblemes' => [$type],
-            'values' => ['type_probleme_codes' => ['route']],
+            'typesProblemes' => [$type, $otherType],
+            'values' => ['type_probleme_codes' => ['route', 'eau']],
             'error' => null,
             'success' => null,
         ]);
@@ -42,9 +47,15 @@ class SignalementViewTest extends TestCase
         $this->assertStringContainsString('class="card signalement-form"', $html);
         $this->assertStringContainsString('action="/urban-alert/signalement/nouveau"', $html);
         $this->assertStringContainsString('value="commune-1"', $html);
-        $this->assertStringContainsString('name="type_probleme_codes[]" multiple required', $html);
+        $this->assertStringContainsString('id="problem-entries"', $html);
+        $this->assertStringContainsString('id="add-problem"', $html);
+        $this->assertStringContainsString('id="problem-entry-template"', $html);
+        $this->assertStringContainsString('name="type_probleme_codes[]"', $html);
         $this->assertStringContainsString('value="route" selected', $html);
-        $this->assertStringContainsString('PU : 125 000,50 MGA', $html);
+        $this->assertStringContainsString('value="eau" selected', $html);
+        $this->assertStringNotContainsString('type="checkbox"', $html);
+        $this->assertStringNotContainsString('multiple required', $html);
+        $this->assertStringContainsString('PU indicatif : 125 000,50 MGA', $html);
         $this->assertStringContainsString('id="locate-me"', $html);
         $this->assertStringContainsString('name="latitude"', $html);
         $this->assertStringContainsString('name="longitude"', $html);
