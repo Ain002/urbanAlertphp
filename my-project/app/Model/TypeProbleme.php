@@ -9,6 +9,7 @@ use flight\ActiveRecord;
 /**
  * @property string $code
  * @property string $libelle
+ * @property float|null $pu_mga
  */
 class TypeProbleme extends ActiveRecord
 {

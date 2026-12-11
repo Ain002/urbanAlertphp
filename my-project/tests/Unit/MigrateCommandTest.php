@@ -230,7 +230,7 @@ class MigrateCommandTest extends TestCase
         $splitSql = new \ReflectionMethod(MigrateCommand::class, 'splitSql');
         $splitSql->setAccessible(true);
 
-        foreach (['01.sql', 'seed_demo01.sql'] as $schemaFile) {
+        foreach (['01.sql'] as $schemaFile) {
             $path = dirname(__DIR__, 2) . '/migrations/' . $schemaFile;
             $sql = file_get_contents($path);
             $this->assertNotFalse($sql);
@@ -255,6 +255,25 @@ class MigrateCommandTest extends TestCase
         $applyMigration->setAccessible(true);
         $applyMigration->invoke($command, $db, basename($migrationPath), $migrationSql);
 
+        $linksMigrationPath = dirname(__DIR__, 2)
+            . '/migrations/20261211103200_add_problem_price_and_report_links.sql';
+        $linksMigrationSql = file_get_contents($linksMigrationPath);
+        $this->assertNotFalse($linksMigrationSql);
+        $applyMigration->invoke($command, $db, basename($linksMigrationPath), $linksMigrationSql);
+
+        $pricesMigrationPath = dirname(__DIR__, 2)
+            . '/migrations/20261211105400_seed_indicative_problem_prices.sql';
+        $pricesMigrationSql = file_get_contents($pricesMigrationPath);
+        $this->assertNotFalse($pricesMigrationSql);
+        $applyMigration->invoke($command, $db, basename($pricesMigrationPath), $pricesMigrationSql);
+
+        $seedPath = dirname(__DIR__, 2) . '/migrations/seed_demo01.sql';
+        $seedSql = file_get_contents($seedPath);
+        $this->assertNotFalse($seedSql);
+        foreach ($splitSql->invoke($command, $seedSql) as $statement) {
+            $db->exec($statement);
+        }
+
         $account = $db->fetchRow(
             'SELECT c.role, r.libelle
              FROM compte c JOIN roles r ON r.id = c.role
@@ -265,6 +284,11 @@ class MigrateCommandTest extends TestCase
         $this->assertSame('administrateur', $account['role']);
         $this->assertSame('Administrateur', $account['libelle']);
         $this->assertSame(1, (int) $db->fetchField('SELECT COUNT(*) FROM signalement'));
+        $this->assertSame(1, (int) $db->fetchField('SELECT COUNT(*) FROM signalement_probleme'));
+        $this->assertSame(
+            5,
+            (int) $db->fetchField('SELECT COUNT(*) FROM type_probleme WHERE pu_mga IS NOT NULL')
+        );
         $this->assertSame([], $db->fetchAll('PRAGMA foreign_key_check'));
         $this->assertSame(1, (int) $db->fetchAll('PRAGMA foreign_keys')[0]['foreign_keys']);
         $this->assertSame(0, (int) $db->fetchAll('PRAGMA legacy_alter_table')[0]['legacy_alter_table']);

@@ -534,6 +534,13 @@ class ProblemeControllerTest extends TestCase
             )'
         );
         $db->exec('CREATE TABLE signalement (id TEXT PRIMARY KEY, probleme_id TEXT, auteur_id TEXT, description TEXT, visibilite TEXT, date_creation INTEGER)');
+        $db->exec(
+            'CREATE TABLE signalement_probleme (
+                signalement_id TEXT NOT NULL,
+                probleme_id TEXT NOT NULL,
+                PRIMARY KEY (signalement_id, probleme_id)
+            )'
+        );
         $db->exec("INSERT INTO commune VALUES ('private-commune-id', 'Antananarivo')");
         $db->exec("INSERT INTO type_probleme VALUES ('route', 'Route endommagée ou barrée')");
         $db->exec("INSERT INTO statut_probleme VALUES ('signale', 'Signalé', 1, 0)");
