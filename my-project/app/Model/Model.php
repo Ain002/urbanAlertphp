@@ -7,21 +7,21 @@ class Model
 
     public function __construct($db)
     {
-        $this->db = $db;
+        $this->db = Flight::db();
     }
 
     // Récupérer tous les enregistrements
-    public function all(): array
+    public function findAll(): array
     {
-        $sql = "SELECT * FROM {$this->table}";
+        $sql = "SELECT * FROM {$this->table} Order By id DESC";
 
         return $this->db
             ->query($sql)
-            ->fetchAll();
+            ->fetchAll(PDO::FETCH_ASSOC);
     }
 
     // Récupérer un enregistrement par ID
-    public function find($id): array|false
+    public function findById($id): array|false
     {
         $sql = "SELECT * FROM {$this->table} WHERE id = :id";
 
