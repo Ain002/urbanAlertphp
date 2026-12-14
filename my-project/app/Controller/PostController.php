@@ -14,14 +14,14 @@ use flight\Engine;
  */
 class PostController
 {
-    /** @var Engine */
+    /** @var Engine<object> */
     private $app;
 
     /** @var SimplePdo */
     private $db;
 
     /**
-     * @param Engine $app
+     * @param Engine<object> $app
      */
     public function __construct(Engine $app, SimplePdo $db)
     {
