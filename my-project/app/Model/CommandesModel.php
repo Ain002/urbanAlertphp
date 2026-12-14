@@ -18,14 +18,7 @@ class CommandesModel extends Model
         return $stmt->execute($data);
     }
 
-    public function delete($id): bool
-    {
-        $sql = "DELETE FROM {$this->table} WHERE id = :id";
-
-        $stmt = $this->db->prepare($sql);
-
-        return $stmt->execute(['id' => $id]);
-    }
+    
 
 
 }
