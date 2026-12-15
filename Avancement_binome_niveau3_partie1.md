@@ -39,9 +39,9 @@
 | 1 | Mot de passe oublié | À faire | … |
 | 2 | Vérification de l'adresse e-mail | À faire | … |
 | 3 | Journal des actions sensibles | À faire | … |
-| 4 | Historique des changements de statut des commandes | À faire | … |
+| 4 | Historique des changements de statut des commandes | En cours | … |
 | 5 | Tests de sécurité de la partie 1 | À faire | … |
-| 6 | Jalon de la partie 1 | À faire | … |
+| 6 | Jalon de la partie 1 | En cours | … |
 
 ---
 
@@ -52,7 +52,7 @@
 | Page de demande de réinitialisation | [ ] | … | … |
 | Jeton aléatoire stocké avec une date d'expiration | [ ] | … | … |
 | Lien de réinitialisation envoyé (envoi réel ou simulé) | [ ] | … | … |
-| Page de saisie du nouveau mot de passe | [ ] | … | … |
+| Page de saisie du nouveau mot de passe | [x] | 08/12/2026 | 4028 |
 | Jeton à usage unique, invalidé après emploi | [ ] | … | … |
 | Message identique que le compte existe ou non | [ ] | … | … |
 | Limite du nombre de demandes par adresse ou par période | [ ] | … | … |,,,,,,,,,,,,,,,,,,,,,,,
@@ -110,9 +110,9 @@
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Table d'historique (commande, ancien statut, nouveau statut, utilisateur, date) | [x] | … | … |
-| Enregistrement automatique à chaque changement de statut | [x] | … | … |
-| Affichage chronologique dans le détail d'une commande | [x] | … | … |
+| Table d'historique (commande, ancien statut, nouveau statut, utilisateur, date) | [x] | 08/12/2026 | 3925 |
+| Enregistrement automatique à chaque changement de statut | [x] | 08/12/2026 | 3925 |
+| Affichage chronologique dans le détail d'une commande | [ ] | … | … |
 | Transitions de statut autorisées définies et contrôlées côté serveur | [ ] | … | … |
 
 **Transitions autorisées (à compléter) :**
@@ -158,7 +158,6 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | … | … | … | … | … |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
-
 …
 
 ---
@@ -169,7 +168,7 @@ Une ligne par séance de travail.
 
 | Date | Durée | Réalisé | Reste à faire | Blocages |
 |---|---|---|---|---|
-| … | … | … | … | … |
+| 11/12/2026 | 1h | ajout de prix unitaire, insertion de lignes multiple | dashboard, sécurité, changer de mot de passe (hors admin), vérification de l'email | … |
 
 ---
 
@@ -178,7 +177,7 @@ Une ligne par séance de travail.
 | Membre | Principales contributions |
 |---|---|
 | Membre 1 (ETU 1) | … |
-| Membre 2 (ETU 2) | … |
+| Membre 2 (ETU 2) | prix unitaire, lignes multiple |
 
 ---
 
