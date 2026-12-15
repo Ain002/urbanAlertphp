@@ -7,31 +7,33 @@ namespace Tests\Unit;
 use App\Utils\Config;
 use App\Controller\HomeController;
 use flight\Engine;
-use flight\net\Response;
 use PHPUnit\Framework\TestCase;
 
 class HomeControllerTest extends TestCase
 {
-    public function testIndexRedirectsToProblemsList(): void
+    public function testIndexRendersWelcomeViaEngine(): void
     {
-        $response = $this->getMockBuilder(Response::class)->getMock();
-        $response->expects($this->once())->method('clearBody')->willReturnSelf();
-        $response->expects($this->once())->method('status')->with(302)->willReturnSelf();
-        $response->expects($this->once())
-            ->method('header')
-            ->with('Location', '/urban-alert/problemes')
-            ->willReturnSelf();
-        $response->expects($this->once())->method('send');
-
+        // render() is a mapped Engine method (via __call), not a real method
         $app = $this->getMockBuilder(Engine::class)
             ->disableOriginalConstructor()
-            ->addMethods(['response'])
+            ->addMethods(['render'])
             ->getMock();
-        $app->expects($this->once())->method('response')->willReturn($response);
+
+        $app->expects($this->once())
+            ->method('render')
+            ->with(
+                'welcome',
+                $this->callback(static function (array $data): bool {
+                    return isset($data['message'], $data['env'], $data['debug'])
+                        && $data['env'] === 'testing'
+                        && $data['debug'] === true;
+                })
+            );
 
         $config = new Config([
             'app' => [
-                'base_url' => '/urban-alert/',
+                'env' => 'testing',
+                'debug' => true,
             ],
         ]);
 

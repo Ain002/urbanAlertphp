@@ -4,7 +4,7 @@
  * Services + Dice DI wiring.
  *
  * Bootstrap (web) provides:
- *   @var \flight\Engine $app
+ *   @var \flight\Engine<object> $app
  *   @var \App\Utils\Config      $config
  *   @var string                 $projectRoot
  *   @var string                 $ds
@@ -21,7 +21,6 @@ use flight\database\SimplePdo;
 use flight\debug\tracy\TracyExtensionLoader;
 use flight\Engine;
 use flight\Session;
-use flight\template\View;
 use Tracy\Debugger;
 
 // Runway loads config.php then services.php for config:get/set. No Engine yet.
@@ -62,25 +61,36 @@ if (DatabaseFactory::isEnabled($config)) {
 }
 
 // ---------------------------------------------------------------------------
-// PHP views
+// Views (PHP natif)
 // ---------------------------------------------------------------------------
 $viewsPath = $projectRoot . $ds . 'app' . $ds . 'views';
-$view = new View($viewsPath);
 
-// Map Flight render to PHP views. Controllers pass data; views escape output.
-$app->map('render', function (string $template, array $data = []) use ($app, $view, $config, $nonce) {
+// Globals disponibles dans toutes les vues PHP
+$viewGlobals = [
+    'csp_nonce' => $nonce,
+    'app_env'   => $config->env(),
+    'base_url'  => $config->baseUrl(),
+];
+
+// Map Flight render → moteur PHP natif
+$app->map('render', function (string $template, array $data = []) use ($app, $viewsPath, $viewGlobals) {
+    // Permet "welcome" ou "welcome.php"
     if (substr($template, -4) !== '.php') {
         $template .= '.php';
     }
+    $file = $viewsPath . DIRECTORY_SEPARATOR . $template;
+    if (!is_file($file)) {
+        throw new \RuntimeException("View not found: {$template}");
+    }
 
-    $data['base_url'] = $config->baseUrl();
-    $data['app_env'] = $config->env();
-    $data['csp_nonce'] = $nonce;
-    $data['escapeHtml'] = static function ($value): string {
-        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    };
+    // Fusionner globals + données locales ; les données locales gagnent
+    $vars = array_merge($viewGlobals, $data);
 
-    $app->response()->write($view->fetch($template, $data));
+    // Rendu isolé : la vue n'a accès qu'aux variables fournies
+    (static function (string $__file, array $__vars) {
+        extract($__vars, EXTR_SKIP);
+        include $__file;
+    })($file, $vars);
 });
 
 // ---------------------------------------------------------------------------
