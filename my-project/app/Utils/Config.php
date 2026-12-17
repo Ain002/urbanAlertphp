@@ -26,6 +26,7 @@ final class Config
         'APP_ENV' => 'app.env',
         'APP_DEBUG' => 'app.debug',
         'FLIGHT_BASE_URL' => 'app.base_url',
+        'APP_URL' => 'app.url',
         'APP_TIMEZONE' => 'app.timezone',
         'DB_DRIVER' => 'database.driver',
         'DB_HOST' => 'database.host',

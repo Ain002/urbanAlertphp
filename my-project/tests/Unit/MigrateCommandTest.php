@@ -41,6 +41,10 @@ class MigrateCommandTest extends TestCase
             $this->migrationsDir . '/20240102000000_other.sql',
             "CREATE TABLE IF NOT EXISTS other (id INTEGER PRIMARY KEY);\n"
         );
+        file_put_contents(
+            $this->migrationsDir . '/seed.sql',
+            "INSERT INTO demo (name) VALUES ('seed data');\n"
+        );
     }
 
     protected function tearDown(): void
@@ -76,6 +80,22 @@ class MigrateCommandTest extends TestCase
         $this->assertFalse(MigrateCommand::isMysqlMigrationName('foo.sql'));
     }
 
+    public function testSqliteSchemaRunsBeforeTimestampedMigrations(): void
+    {
+        $schema = $this->migrationsDir . '/schema.sql';
+        file_put_contents($schema, "CREATE TABLE baseline (id INTEGER PRIMARY KEY);\n");
+
+        $sqlite = MigrateCommand::listMigrationFiles($this->migrationsDir, 'sqlite');
+        $this->assertSame(
+            ['schema.sql', '20240101000000_test_table.sql', '20240102000000_other.sql'],
+            array_map('basename', $sqlite)
+        );
+        $this->assertSame(
+            ['20240101000000_test_table.mysql.sql'],
+            array_map('basename', MigrateCommand::listMigrationFiles($this->migrationsDir, 'mysql'))
+        );
+    }
+
     public function testApplyMigrationsToSqlite(): void
     {
         $config = new Config([
@@ -87,6 +107,9 @@ class MigrateCommandTest extends TestCase
 
         $db = DatabaseFactory::create($config);
         $this->assertInstanceOf(SimplePdo::class, $db);
+        $foreignKeys = $db->query('PRAGMA foreign_keys');
+        $this->assertNotFalse($foreignKeys);
+        $this->assertSame(1, (int) $foreignKeys->fetchColumn());
 
         $db->exec(
             'CREATE TABLE IF NOT EXISTS _migrations (

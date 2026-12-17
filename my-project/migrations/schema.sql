@@ -139,22 +139,36 @@ CREATE INDEX idx_mouvements_stock_produit ON mouvements_stock(produit_id);
 -- BESOIN 6 : FORMULAIRE (commandes)
 -- Validation serveur obligatoire, double envoi évité (UNIQUE).
 -- ------------------------------------------------------------
+CREATE TABLE statuts_commande (
+    id      INTEGER PRIMARY KEY,
+    code    TEXT    NOT NULL UNIQUE,
+    libelle TEXT    NOT NULL,
+    CHECK (code IN ('en_attente', 'confirmee', 'expediee', 'annulee'))
+);
+
+INSERT INTO statuts_commande (id, code, libelle) VALUES
+    (1, 'en_attente', 'En attente'),
+    (2, 'confirmee',  'Confirmée'),
+    (3, 'expediee',   'Expédiée'),
+    (4, 'annulee',    'Annulée');
+
 CREATE TABLE commandes (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     reference      TEXT    NOT NULL UNIQUE,           -- ex: 'CMD-2025-0001' (anti double envoi)
     utilisateur_id INTEGER NOT NULL,                  -- client grossiste
-    statut         TEXT    NOT NULL DEFAULT 'en_attente', -- en_attente, confirmee, expediee, annulee
+    statut_id      INTEGER NOT NULL DEFAULT 1,
     total_ht       REAL    NOT NULL DEFAULT 0,
     total_tva      REAL    NOT NULL DEFAULT 0,
     total_ttc      REAL    NOT NULL DEFAULT 0,
     note           TEXT    NOT NULL DEFAULT '',
     cree_le        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     maj_le         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (utilisateur_id) REFERENCES utilisateurs(id) ON DELETE RESTRICT
+    FOREIGN KEY (utilisateur_id) REFERENCES utilisateurs(id) ON DELETE RESTRICT,
+    FOREIGN KEY (statut_id) REFERENCES statuts_commande(id)
 );
 
 CREATE INDEX idx_commandes_utilisateur ON commandes(utilisateur_id);
-CREATE INDEX idx_commandes_statut      ON commandes(statut);
+CREATE INDEX idx_commandes_statut      ON commandes(statut_id);
 CREATE INDEX idx_commandes_date        ON commandes(cree_le);
 
 CREATE TABLE lignes_commande (

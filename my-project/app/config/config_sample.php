@@ -19,6 +19,8 @@ return [
         // Trailing slash is normalized at runtime (Config::baseUrl()).
         // Use '/' for app root, or a subpath like '/myapp' / '/myapp/'.
         'base_url' => '/',
+        // Public origin used to build password-reset links. Set APP_URL in production.
+        'url' => 'http://localhost:8000',
         'timezone' => 'UTC',
     ],
     'database' => [

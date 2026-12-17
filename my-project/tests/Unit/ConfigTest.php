@@ -30,6 +30,7 @@ class ConfigTest extends TestCase
                 'env' => 'development',
                 'debug' => true,
                 'base_url' => '/',
+                'url' => 'http://localhost:8000',
             ],
             'database' => [
                 'driver' => 'sqlite',
@@ -41,6 +42,7 @@ class ConfigTest extends TestCase
         $env = [
             'APP_ENV' => 'production',
             'APP_DEBUG' => 'false',
+            'APP_URL' => 'https://shop.example.test',
             'DB_HOST' => 'db.internal',
             'DB_PASSWORD' => 'secret',
             'IGNORED_VAR' => 'nope',
@@ -51,6 +53,7 @@ class ConfigTest extends TestCase
 
         $this->assertSame('production', $config->env());
         $this->assertFalse($config->isDebug());
+        $this->assertSame('https://shop.example.test', $config->get('app.url'));
         $this->assertSame('db.internal', $config->get('database.host'));
         $this->assertSame('secret', $config->get('database.password'));
         $this->assertSame('sqlite', $config->get('database.driver'));

@@ -119,7 +119,10 @@
 
 | Statut de départ | Statuts possibles ensuite | Rôle autorisé |
 |---|---|---|
-| … | … | … |
+| En attente | Expédiée ou confirmée | Administrateur |
+| En attente ou expédiée | Annulée | Client propriétaire, avant confirmation |
+| Expédiée | Confirmée | Administrateur |
+| Confirmée ou annulée | Aucun (statut final) | Aucun |
 
 ---
 

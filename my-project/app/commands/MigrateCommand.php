@@ -27,6 +27,8 @@ use PDOException;
  */
 class MigrateCommand extends AbstractBaseCommand
 {
+    private const ORDER_STATUS_MIGRATION = '20261217221400_normalize_order_statuses.sql';
+
     /**
      * @param array<string,mixed> $config From .runway-config.json
      */
@@ -82,7 +84,17 @@ class MigrateCommand extends AbstractBaseCommand
             $io->info("Applying {$name}...", true);
 
             try {
-                $this->applyMigration($db, $name, $sql);
+                if (
+                    $driver === 'sqlite'
+                    && $name === self::ORDER_STATUS_MIGRATION
+                    && $this->hasNormalizedOrderStatusSchema($db)
+                ) {
+                    // Fresh installs already receive this schema from schema.sql.
+                    $this->applyMigration($db, $name, 'SELECT 1;');
+                    $io->info('  Schema baseline already contains this change.', true);
+                } else {
+                    $this->applyMigration($db, $name, $sql);
+                }
                 $io->ok("  applied {$name}", true);
             } catch (PDOException $e) {
                 $io->error("  failed {$name}: " . $e->getMessage(), true);
@@ -96,6 +108,24 @@ class MigrateCommand extends AbstractBaseCommand
         }
 
         $io->ok("Done. Applied {$pending} migration(s).", true);
+    }
+
+    private function hasNormalizedOrderStatusSchema(SimplePdo $db): bool
+    {
+        $statusTableExists = (int) $db->fetchField(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'statuts_commande'"
+        ) > 0;
+        if (!$statusTableExists) {
+            return false;
+        }
+
+        foreach ($db->fetchAll('PRAGMA table_info(commandes)') as $column) {
+            if (($column['name'] ?? null) === 'statut_id') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -114,25 +144,34 @@ class MigrateCommand extends AbstractBaseCommand
             return [];
         }
 
+        $schemaFile = $migrationsDir . DIRECTORY_SEPARATOR . 'schema.sql';
         $files = [];
         foreach ($all as $file) {
             $name = basename($file);
             $isMysql = self::isMysqlMigrationName($name);
 
             if ($driver === 'mysql') {
-                if ($isMysql) {
+                if ($isMysql && preg_match('/^\d{14}_.+\.mysql\.sql$/', $name) === 1) {
                     $files[] = $file;
                 }
                 continue;
             }
 
+            if ($name === 'schema.sql') {
+                continue;
+            }
+
             // sqlite and any other non-mysql default: plain .sql only
-            if (!$isMysql) {
+            if (!$isMysql && preg_match('/^\d{14}_.+\.sql$/', $name) === 1) {
                 $files[] = $file;
             }
         }
 
         sort($files, SORT_STRING);
+        if ($driver !== 'mysql' && is_file($schemaFile)) {
+            array_unshift($files, $schemaFile);
+        }
+
         return $files;
     }
 
@@ -208,6 +247,10 @@ class MigrateCommand extends AbstractBaseCommand
     {
         $driver = $db->getAttribute(\PDO::ATTR_DRIVER_NAME);
         $useTransaction = in_array($driver, ['sqlite', 'mysql', 'pgsql'], true);
+
+        if ($driver === 'sqlite') {
+            $db->exec('PRAGMA foreign_keys = ON');
+        }
 
         if ($useTransaction) {
             $db->beginTransaction();
