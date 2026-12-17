@@ -16,6 +16,7 @@
 
 use App\Utils\Config;
 use App\Utils\DatabaseFactory;
+use App\Service\RevenueService;
 use Dice\Dice;
 use flight\database\SimplePdo;
 use flight\debug\tracy\TracyExtensionLoader;
@@ -133,6 +134,7 @@ $container = $container->addRule('*', [
 // Shared rules for classes resolved by name (belt + suspenders)
 $container = $container->addRule(Config::class, ['shared' => true]);
 $container = $container->addRule(Session::class, ['shared' => true]);
+$container = $container->addRule(RevenueService::class, ['shared' => true]);
 if ($db instanceof SimplePdo) {
     $container = $container->addRule(SimplePdo::class, ['shared' => true]);
 }

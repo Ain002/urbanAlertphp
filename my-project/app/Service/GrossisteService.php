@@ -40,6 +40,84 @@ class GrossisteService
     }
 
     /**
+     * @return array{products:array<int,array<string,mixed>>,total:int,page:int,pages:int}
+     */
+    public function adminProductPage(
+        string $search,
+        ?int $categoryId,
+        ?bool $active,
+        ?float $minPrice,
+        ?float $maxPrice,
+        bool $inStock,
+        int $page
+    ): array {
+        $where = [];
+        $parameters = [];
+        if ($search !== '') {
+            $where[] = '(produits.nom LIKE ? OR produits.reference LIKE ?)';
+            $parameters[] = '%' . $search . '%';
+            $parameters[] = '%' . $search . '%';
+        }
+        if ($categoryId !== null) {
+            $where[] = 'produits.categorie_id = ?';
+            $parameters[] = $categoryId;
+        }
+        if ($active !== null) {
+            $where[] = 'produits.actif = ?';
+            $parameters[] = $active ? 1 : 0;
+        }
+        if ($minPrice !== null) {
+            $where[] = 'produits.prix_ht >= ?';
+            $parameters[] = $minPrice;
+        }
+        if ($maxPrice !== null) {
+            $where[] = 'produits.prix_ht <= ?';
+            $parameters[] = $maxPrice;
+        }
+        if ($inStock) {
+            $where[] = 'produits.stock > 0';
+        }
+        $whereSql = $where === [] ? '1 = 1' : implode(' AND ', $where);
+        $total = (int) $this->db->runQuery(
+            'SELECT COUNT(*) FROM produits WHERE ' . $whereSql,
+            $parameters
+        )->fetchColumn();
+        $perPage = 8;
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $pages));
+        $offset = ($page - 1) * $perPage;
+        $products = $this->db->runQuery(
+            'SELECT produits.id, produits.reference, produits.nom, produits.description,
+                    produits.categorie_id, categories.nom AS categorie_nom,
+                    produits.prix_ht, produits.taux_tva, produits.stock,
+                    produits.quantite_mini, produits.actif
+             FROM produits LEFT JOIN categories ON categories.id = produits.categorie_id
+             WHERE ' . $whereSql . '
+             ORDER BY produits.nom, produits.id
+             LIMIT ' . $perPage . ' OFFSET ' . $offset,
+            $parameters
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        return ['products' => $products, 'total' => $total, 'page' => $page, 'pages' => $pages];
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    public function adminProduct(int $productId): ?array
+    {
+        $product = $this->db->runQuery(
+            'SELECT produits.id, produits.reference, produits.nom, produits.description,
+                    produits.categorie_id, produits.prix_ht, produits.taux_tva,
+                    produits.stock, produits.quantite_mini, produits.actif
+             FROM produits WHERE produits.id = ?',
+            [$productId]
+        )->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($product) ? $product : null;
+    }
+
+    /**
      * @return array<int,array<string,mixed>>
      */
     public function productCategories(): array
@@ -50,6 +128,63 @@ class GrossisteService
     }
 
     /**
+     * @return array{users:array<int,array<string,mixed>>,total:int,page:int,pages:int}
+     */
+    public function adminUserPage(string $search, ?int $roleId, ?bool $active, int $page): array
+    {
+        $where = [];
+        $parameters = [];
+        if ($search !== '') {
+            $where[] = '(utilisateurs.nom LIKE ? OR utilisateurs.email LIKE ?)';
+            $parameters[] = '%' . $search . '%';
+            $parameters[] = '%' . $search . '%';
+        }
+        if ($roleId !== null) {
+            $where[] = 'utilisateurs.role_id = ?';
+            $parameters[] = $roleId;
+        }
+        if ($active !== null) {
+            $where[] = 'utilisateurs.actif = ?';
+            $parameters[] = $active ? 1 : 0;
+        }
+        $whereSql = $where === [] ? '1 = 1' : implode(' AND ', $where);
+        $total = (int) $this->db->runQuery(
+            'SELECT COUNT(*) FROM utilisateurs WHERE ' . $whereSql,
+            $parameters
+        )->fetchColumn();
+        $perPage = 8;
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $pages));
+        $offset = ($page - 1) * $perPage;
+        $users = $this->db->runQuery(
+            'SELECT utilisateurs.id, utilisateurs.nom, utilisateurs.email, utilisateurs.role_id,
+                    roles.libelle AS role_libelle, utilisateurs.email_verifie, utilisateurs.actif
+             FROM utilisateurs JOIN roles ON roles.id = utilisateurs.role_id
+             WHERE ' . $whereSql . '
+             ORDER BY utilisateurs.id
+             LIMIT ' . $perPage . ' OFFSET ' . $offset,
+            $parameters
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        return ['users' => $users, 'total' => $total, 'page' => $page, 'pages' => $pages];
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    public function adminUser(int $userId): ?array
+    {
+        $user = $this->db->runQuery(
+            'SELECT utilisateurs.id, utilisateurs.nom, utilisateurs.email, utilisateurs.role_id,
+                    utilisateurs.email_verifie, utilisateurs.actif
+             FROM utilisateurs WHERE utilisateurs.id = ?',
+            [$userId]
+        )->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($user) ? $user : null;
+    }
+
+    /**
      * @return array<int,array<string,mixed>>
      */
     public function adminCategories(): array
@@ -57,6 +192,61 @@ class GrossisteService
         return $this->db->runQuery(
             'SELECT id, nom, slug, parent_id, active FROM categories ORDER BY nom, id'
         )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * @return array{categories:array<int,array<string,mixed>>,total:int,page:int,pages:int}
+     */
+    public function adminCategoryPage(string $search, ?bool $active, int $page): array
+    {
+        $where = [];
+        $parameters = [];
+        if ($search !== '') {
+            $where[] = '(categories.nom LIKE ? OR categories.slug LIKE ?)';
+            $parameters[] = '%' . $search . '%';
+            $parameters[] = '%' . $search . '%';
+        }
+        if ($active !== null) {
+            $where[] = 'categories.active = ?';
+            $parameters[] = $active ? 1 : 0;
+        }
+        $whereSql = $where === [] ? '1 = 1' : implode(' AND ', $where);
+        $total = (int) $this->db->runQuery(
+            'SELECT COUNT(*) FROM categories WHERE ' . $whereSql,
+            $parameters
+        )->fetchColumn();
+        $perPage = 8;
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $pages));
+        $offset = ($page - 1) * $perPage;
+        $categories = $this->db->runQuery(
+            'SELECT categories.id, categories.nom, categories.slug, categories.parent_id,
+                    categories.active, parent.nom AS parent_nom,
+                    COUNT(produits.id) AS product_count
+             FROM categories
+             LEFT JOIN categories AS parent ON parent.id = categories.parent_id
+             LEFT JOIN produits ON produits.categorie_id = categories.id
+             WHERE ' . $whereSql . '
+             GROUP BY categories.id
+             ORDER BY categories.nom, categories.id
+             LIMIT ' . $perPage . ' OFFSET ' . $offset,
+            $parameters
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        return ['categories' => $categories, 'total' => $total, 'page' => $page, 'pages' => $pages];
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    public function adminCategory(int $categoryId): ?array
+    {
+        $category = $this->db->runQuery(
+            'SELECT id, nom, slug, parent_id, active FROM categories WHERE id = ?',
+            [$categoryId]
+        )->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($category) ? $category : null;
     }
 
     /**
@@ -760,6 +950,90 @@ class GrossisteService
     }
 
     /**
+     * @return array{orders:array<int,array<string,mixed>>,total:int,page:int,pages:int}
+     */
+    public function orderPage(
+        ?int $userId,
+        string $search,
+        ?int $statusId,
+        int $page,
+        bool $manageStatuses
+    ): array {
+        $where = [];
+        $parameters = [];
+        if ($userId !== null) {
+            $where[] = 'commandes.utilisateur_id = ?';
+            $parameters[] = $userId;
+        }
+        if ($search !== '') {
+            if ($userId === null) {
+                $where[] = '(commandes.reference LIKE ? OR utilisateurs.nom LIKE ? OR utilisateurs.email LIKE ?)';
+                $parameters[] = '%' . $search . '%';
+                $parameters[] = '%' . $search . '%';
+                $parameters[] = '%' . $search . '%';
+            } else {
+                $where[] = 'commandes.reference LIKE ?';
+                $parameters[] = '%' . $search . '%';
+            }
+        }
+        if ($statusId !== null) {
+            $where[] = 'commandes.statut_id = ?';
+            $parameters[] = $statusId;
+        }
+        $whereSql = $where === [] ? '1 = 1' : implode(' AND ', $where);
+        $joins = ' FROM commandes
+                   JOIN statuts_commande ON statuts_commande.id = commandes.statut_id
+                   JOIN utilisateurs ON utilisateurs.id = commandes.utilisateur_id';
+        $total = (int) $this->db->runQuery(
+            'SELECT COUNT(*)' . $joins . ' WHERE ' . $whereSql,
+            $parameters
+        )->fetchColumn();
+        $perPage = 8;
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $pages));
+        $offset = ($page - 1) * $perPage;
+        $orders = $this->db->runQuery(
+            'SELECT commandes.*, statuts_commande.code AS statut_code,
+                    statuts_commande.libelle AS statut_libelle,
+                    utilisateurs.nom AS client_nom, utilisateurs.email AS client_email'
+            . $joins . '
+             WHERE ' . $whereSql . '
+             ORDER BY commandes.cree_le DESC, commandes.id DESC
+             LIMIT ' . $perPage . ' OFFSET ' . $offset,
+            $parameters
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        if ($orders !== []) {
+            $ids = array_map('intval', array_column($orders, 'id'));
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $lines = $this->db->runQuery(
+                'SELECT lignes_commande.*, produits.nom AS produit_nom, produits.reference
+                 FROM lignes_commande JOIN produits ON produits.id = lignes_commande.produit_id
+                 WHERE lignes_commande.commande_id IN (' . $placeholders . ')
+                 ORDER BY lignes_commande.commande_id, lignes_commande.id',
+                $ids
+            )->fetchAll(PDO::FETCH_ASSOC);
+            $linesByOrder = [];
+            foreach ($lines as $line) {
+                $linesByOrder[(int) $line['commande_id']][] = $line;
+            }
+
+            foreach ($orders as &$order) {
+                $orderId = (int) $order['id'];
+                $order['lignes'] = $linesByOrder[$orderId] ?? [];
+                $order['can_cancel'] = $userId !== null
+                    && in_array($order['statut_code'], self::CLIENT_CANCELLABLE_ORDER_STATUSES, true);
+                if ($manageStatuses) {
+                    $order['admin_statuses'] = $this->adminOrderStatuses((string) $order['statut_code']);
+                }
+            }
+            unset($order);
+        }
+
+        return ['orders' => $orders, 'total' => $total, 'page' => $page, 'pages' => $pages];
+    }
+
+    /**
      * @return array<int,array{id:int,code:string,libelle:string}>
      */
     public function adminOrderStatuses(string $currentCode): array
@@ -775,6 +1049,14 @@ class GrossisteService
                 return in_array($status['code'], $allowedCodes, true);
             }
         ));
+    }
+
+    /**
+     * @return array<int,array{id:int,code:string,libelle:string}>
+     */
+    public function orderStatusOptions(): array
+    {
+        return $this->orderStatuses();
     }
 
     /** @return array<int,array<string,mixed>> */
@@ -978,7 +1260,7 @@ class GrossisteService
 
     private function validateManagedRole(int $roleId): void
     {
-        if (!in_array($roleId, [1, 2], true)) {
+        if (!in_array($roleId, [1, 2, 3], true)) {
             throw new InvalidArgumentException('Sélectionnez un rôle valide.');
         }
     }

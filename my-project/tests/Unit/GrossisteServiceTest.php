@@ -206,6 +206,104 @@ class GrossisteServiceTest extends TestCase
         $this->assertSame(2, (int) $changed['role_id']);
     }
 
+    public function testAdminCanCreateManagerAccounts(): void
+    {
+        $this->service->createManagedUser(
+            'Gestionnaire',
+            'manager@example.test',
+            'managerPass123',
+            3
+        );
+        $manager = $this->service->authenticate('manager@example.test', 'managerPass123');
+
+        $this->assertNotNull($manager);
+        $this->assertSame(3, (int) $manager['role_id']);
+    }
+
+    public function testAdminListPagesFilterAndPaginate(): void
+    {
+        for ($number = 7; $number <= 9; $number++) {
+            $this->service->saveProduct(
+                null,
+                'PAGE-' . $number,
+                'Produit page ' . $number,
+                '',
+                1,
+                2.0,
+                20.0,
+                5,
+                1,
+                true
+            );
+        }
+        for ($number = 1; $number <= 7; $number++) {
+            $this->service->saveCategory(null, 'Catégorie page ' . $number, 'categorie-page-' . $number, null, true);
+        }
+        $passwordHash = password_hash('clientPass123', PASSWORD_DEFAULT);
+        for ($number = 1; $number <= 9; $number++) {
+            $this->db->runQuery(
+                'INSERT INTO utilisateurs (email, mot_de_passe_hash, nom, role_id)
+                 VALUES (?, ?, ?, 2)',
+                ['page-' . $number . '@example.test', $passwordHash, 'Client page ' . $number]
+            );
+        }
+
+        $firstProducts = $this->service->adminProductPage('', null, null, null, null, false, 1);
+        $secondProducts = $this->service->adminProductPage('', null, null, null, null, false, 2);
+        $filteredProducts = $this->service->adminProductPage('PAGE-9', null, true, null, null, false, 1);
+        $categoryPage = $this->service->adminCategoryPage('', true, 2);
+        $userPage = $this->service->adminUserPage('page-9@', 2, true, 2);
+
+        $this->assertSame(9, $firstProducts['total']);
+        $this->assertSame(2, $firstProducts['pages']);
+        $this->assertCount(8, $firstProducts['products']);
+        $this->assertCount(1, $secondProducts['products']);
+        $this->assertSame(1, $filteredProducts['total']);
+        $this->assertSame(1, (int) $filteredProducts['products'][0]['actif']);
+        $this->assertSame(9, $categoryPage['total']);
+        $this->assertCount(1, $categoryPage['categories']);
+        $this->assertSame(1, $userPage['total']);
+        $this->assertSame('page-9@example.test', $userPage['users'][0]['email']);
+    }
+
+    public function testOrderListFiltersStatusOwnerAndIncludesStatusTransitions(): void
+    {
+        $this->service->register('Alice Client', 'alice@example.test', 'clientPass123');
+        $client = $this->service->authenticate('alice@example.test', 'clientPass123');
+        $this->assertNotNull($client);
+        $reference = $this->service->placeOrder((int) $client['id'], [1 => '2'], '');
+        $orderId = (int) $this->db->fetchField('SELECT id FROM commandes');
+        $confirmedStatusId = (int) $this->db->fetchField(
+            "SELECT id FROM statuts_commande WHERE code = 'confirmee'"
+        );
+        $this->service->updateOrderStatus($orderId, $confirmedStatusId);
+
+        $page = $this->service->orderPage(null, $reference, $confirmedStatusId, 1, true);
+        $clientPage = $this->service->orderPage((int) $client['id'], '', null, 1, false);
+
+        $this->assertSame(1, $page['total']);
+        $this->assertSame($reference, $page['orders'][0]['reference']);
+        $this->assertCount(1, $page['orders'][0]['lignes']);
+        $this->assertSame(1, count($page['orders'][0]['admin_statuses']));
+        $this->assertSame('confirmee', $clientPage['orders'][0]['statut_code']);
+        $this->assertFalse($clientPage['orders'][0]['can_cancel']);
+
+        for ($number = 1; $number <= 8; $number++) {
+            $this->db->runQuery(
+                'INSERT INTO commandes (reference, utilisateur_id, statut_id, total_ttc)
+                 VALUES (?, ?, 1, 10)',
+                ['CMD-PAGE-' . $number, (int) $client['id']]
+            );
+        }
+        $firstPage = $this->service->orderPage(null, '', null, 1, true);
+        $secondPage = $this->service->orderPage(null, '', null, 2, true);
+
+        $this->assertSame(9, $firstPage['total']);
+        $this->assertSame(2, $firstPage['pages']);
+        $this->assertCount(8, $firstPage['orders']);
+        $this->assertCount(1, $secondPage['orders']);
+    }
+
     public function testLastActiveAdminCannotBeDemotedOrDisabled(): void
     {
         $this->service->register('Root Admin', 'root@example.test', 'rootPass123');

@@ -14,7 +14,9 @@ INSERT OR IGNORE INTO utilisateurs (
 (1, 'admin@grossiste.test', '$2y$10$VxfV988xYfm5B5w1BN8JG.Q55XLMIAC0miH9gV.sGCvZw3H7NaDau',
  'Administrateur de test', 1, 1, 1, 0, '2026-12-17 18:07:01', '2026-12-17 18:07:01'),
 (2, 'client@grossiste.test', '$2y$10$VxfV988xYfm5B5w1BN8JG.Q55XLMIAC0miH9gV.sGCvZw3H7NaDau',
- 'Client de test', 2, 0, 1, 0, '2026-12-17 18:11:01', '2026-12-17 18:11:01');
+ 'Client de test', 2, 0, 1, 0, '2026-12-17 18:11:01', '2026-12-17 18:11:01'),
+(3, 'gestionnaire@grossiste.test', '$2y$10$VxfV988xYfm5B5w1BN8JG.Q55XLMIAC0miH9gV.sGCvZw3H7NaDau',
+ 'Gestionnaire de test', 3, 1, 1, 0, '2026-12-17 18:11:01', '2026-12-17 18:11:01');
 
 INSERT OR IGNORE INTO categories (id, nom, slug, parent_id, active) VALUES
 (1, 'Informatique', 'informatique', NULL, 1),

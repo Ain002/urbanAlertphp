@@ -12,7 +12,10 @@
 /** @var array<int,array<string,mixed>> $products */
 /** @var array<int,array<string,mixed>> $categories */
 /** @var array<int,array<string,mixed>> $orders */
+/** @var array<int,array<string,mixed>> $users */
+/** @var array<int,array<string,mixed>> $roles */
 /** @var array<string,mixed> $filters */
+/** @var string $admin_tab */
 /** @var int $total_products */
 /** @var int $page */
 /** @var int $pages */
@@ -48,24 +51,29 @@ $url = static function (string $path) use ($root): string {
 <header class="site-header">
     <a class="brand" href="<?= $e($url('/')) ?>">Grossiste</a>
     <nav aria-label="Navigation principale">
-        <a href="<?= $e($url('/')) ?>">Produits</a>
+        <?php if ($current_user !== null && (int) $current_user['role_id'] === 1): ?>
+            <a href="<?= $e($url('/admin/produits')) ?>">Produits</a>
+            <a href="<?= $e($url('/admin/categories')) ?>">Catégories</a>
+            <a href="<?= $e($url('/admin/commandes')) ?>">Commandes</a>
+            <a href="<?= $e($url('/admin/utilisateurs')) ?>">Utilisateurs</a>
+        <?php elseif ($current_user !== null && (int) $current_user['role_id'] === 3): ?>
+            <a href="<?= $e($url('/gestionnaire')) ?>">Tableau de bord</a>
+            <a href="<?= $e($url('/gestionnaire/commandes')) ?>">Commandes</a>
+        <?php elseif ($current_user !== null): ?>
+            <a href="<?= $e($url('/')) ?>">Produits</a>
+            <a href="<?= $e($url('/mes-commandes')) ?>">Mes commandes</a>
+            <a href="<?= $e($url('/panier')) ?>">Mon panier <span class="cart-badge"><?= $e($cart_count) ?></span></a>
+        <?php else: ?>
+            <a href="<?= $e($url('/')) ?>">Produits</a>
+            <a href="<?= $e($url('/connexion')) ?>">Connexion</a>
+            <a class="button button-small" href="<?= $e($url('/inscription')) ?>">Créer un compte</a>
+        <?php endif; ?>
         <?php if ($current_user !== null): ?>
-            <?php if ((int) $current_user['role_id'] === 1): ?>
-                <a href="<?= $e($url('/admin/commandes')) ?>">Commandes</a>
-                <a href="<?= $e($url('/admin/catalogue')) ?>">Catalogue admin</a>
-                <a href="<?= $e($url('/admin/utilisateurs')) ?>">Utilisateurs</a>
-            <?php else: ?>
-                <a href="<?= $e($url('/mes-commandes')) ?>">Mes commandes</a>
-                <a href="<?= $e($url('/panier')) ?>">Mon panier <span class="cart-badge"><?= $e($cart_count) ?></span></a>
-            <?php endif; ?>
             <span class="welcome">Bonjour <?= $e($current_user['nom']) ?></span>
             <form class="inline-form" action="<?= $e($url('/deconnexion')) ?>" method="post">
                 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
                 <button class="link-button" type="submit">Déconnexion</button>
             </form>
-        <?php else: ?>
-            <a href="<?= $e($url('/connexion')) ?>">Connexion</a>
-            <a class="button button-small" href="<?= $e($url('/inscription')) ?>">Créer un compte</a>
         <?php endif; ?>
     </nav>
 </header>

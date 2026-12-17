@@ -53,7 +53,7 @@ CREATE TABLE verifications_email (
 -- ------------------------------------------------------------
 CREATE TABLE roles (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
-    nom     TEXT    NOT NULL UNIQUE,                  -- 'admin', 'client'
+    nom     TEXT    NOT NULL UNIQUE,                  -- 'admin', 'client', 'gestionnaire'
     libelle TEXT    NOT NULL
 );
 
@@ -208,7 +208,8 @@ CREATE INDEX idx_adresses_utilisateur ON adresses(utilisateur_id);
 -- ------------------------------------------------------------
 INSERT INTO roles (id, nom, libelle) VALUES
     (1, 'admin',  'Administrateur'),
-    (2, 'client', 'Client grossiste');
+    (2, 'client', 'Client grossiste'),
+    (3, 'gestionnaire', 'Gestionnaire');
 
 INSERT INTO permissions (code, libelle) VALUES
     ('produit.voir',     'Voir les produits'),
@@ -217,7 +218,8 @@ INSERT INTO permissions (code, libelle) VALUES
     ('produit.supprimer','Supprimer un produit'),
     ('commande.voir',    'Voir ses commandes'),
     ('commande.gerer',   'Gérer toutes les commandes'),
-    ('utilisateur.gerer','Gérer les utilisateurs');
+    ('utilisateur.gerer','Gérer les utilisateurs'),
+    ('chiffre_affaires.voir', 'Voir le chiffre d’affaires');
 
 -- Admin : tous les droits
 INSERT INTO roles_permissions (role_id, permission_id)
@@ -226,3 +228,8 @@ INSERT INTO roles_permissions (role_id, permission_id)
 -- Client : consultation + commandes
 INSERT INTO roles_permissions (role_id, permission_id)
     SELECT 2, id FROM permissions WHERE code IN ('produit.voir', 'commande.voir');
+
+-- Gestionnaires : suivi financier et gestion de toutes les commandes.
+INSERT INTO roles_permissions (role_id, permission_id)
+    SELECT 3, id FROM permissions
+    WHERE code IN ('commande.voir', 'commande.gerer', 'chiffre_affaires.voir');

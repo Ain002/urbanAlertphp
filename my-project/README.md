@@ -56,11 +56,18 @@ composer start
 # → http://localhost:8000 (wholesale catalog)
 ```
 
-Public registration always creates a client account. Administrators can manage
-products and categories in separate tabs at `/admin/catalogue`; each tab has an
-add button that reveals its creation form. They can also create or edit client
-and administrator accounts from `/admin/utilisateurs`. Only an administrator
-session can assign the administrator role.
+Public registration always creates a client account. Administrators manage
+products at `/admin/produits`, categories at `/admin/categories`, and user
+accounts at `/admin/utilisateurs`; each list has filters, pagination, and
+separate add/edit forms. Administrators can assign the client, manager, or
+administrator role.
+
+Managers land on a sales dashboard at `/gestionnaire` and can manage orders at
+`/gestionnaire/commandes`. Their access is limited to these two application pages;
+they cannot access the product catalogue or user-management pages. Sales totals
+are TTC for confirmed or shipped orders, grouped by the order creation date into
+today, this month, and this year. Both administrators and managers can change
+order statuses.
 
 For the first administrator on a fresh production installation, bootstrap a
 trusted account directly in SQLite:
@@ -71,8 +78,9 @@ UPDATE utilisateurs SET role_id = 1 WHERE email = 'admin@example.test';
 Password recovery sends a one-hour link using PHP's configured `mail()` transport.
 Set `APP_URL` to the public site origin (and configure mail delivery) in production.
 The development `seed.sql` contains sample/test accounts and must not be used in production.
-After applying the development seed, `admin@grossiste.test` and
-`client@grossiste.test` both use the password `test`.
+After applying the development seed, `admin@grossiste.test`,
+`gestionnaire@grossiste.test`, and `client@grossiste.test` all use the password
+`test`.
 
 The client catalogue supports name search, category, HT price-range and in-stock
 filters, with four products per page. Signed-in clients adjust quantities with the
@@ -81,9 +89,9 @@ the cart. The category migration inserts the standard categories and classifies
 the local `TEST-*` demo products.
 
 Order statuses are stored by foreign key in `statuts_commande`. New orders start
-as pending; administrators may mark them shipped or confirmed. A client may cancel
-their own pending or shipped order until an administrator confirms it. Confirmation
-and cancellation are final.
+as pending; administrators and managers may mark them shipped or confirmed. A
+client may cancel their own pending or shipped order until an administrator or
+manager confirms it. Confirmation and cancellation are final.
 
 The starter's `/posts` and `/api/posts` examples remain available after running migrations.
 
